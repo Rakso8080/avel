@@ -823,7 +823,7 @@ export function TopNav({
 
       {/* Mobile / tablet drawer */}
       {drawerOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation menu">
+        <div className="fixed inset-0 z-[60] lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation menu">
           <button type="button" className="absolute inset-0 bg-black/45" aria-label="Close navigation menu" onClick={() => setDrawerOpen(false)} />
           <div className="drawer-panel glass-strong absolute bottom-2 right-2 top-2 flex w-[min(380px,92vw)] flex-col overflow-y-auto rounded-[26px] border border-line/70 p-5 shadow-lift">
             <div className="flex items-center justify-between gap-3">
@@ -934,16 +934,16 @@ export function TopNav({
             </nav>
 
             <div className="mt-4 space-y-1 border-t border-line/70 pt-3">
-              <Link href="/settings" onClick={closeAll} className="flex items-center gap-2 rounded-lg px-2 py-2 text-[13px] text-muted hover:bg-surface-2/70 hover:text-ink">
+              <Link href="/settings" onClick={closeAll} className="flex items-center gap-2 rounded-lg px-2 py-2.5 text-[13px] text-muted hover:bg-surface-2/70 hover:text-ink">
                 <Settings size={14} /> Settings &amp; providers
               </Link>
-              <button type="button" onClick={() => { setDrawerOpen(false); onOpenPalette(); }} className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-[13px] text-muted hover:bg-surface-2/70 hover:text-ink">
+              <button type="button" onClick={() => { setDrawerOpen(false); onOpenPalette(); }} className="flex w-full items-center gap-2 rounded-lg px-2 py-2.5 text-left text-[13px] text-muted hover:bg-surface-2/70 hover:text-ink">
                 <Search size={14} /> Search symbols, pages, actions
               </button>
-              <button type="button" onClick={() => { setDrawerOpen(false); onToggleFocus(); }} className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-[13px] text-muted hover:bg-surface-2/70 hover:text-ink">
+              <button type="button" onClick={() => { setDrawerOpen(false); onToggleFocus(); }} className="flex w-full items-center gap-2 rounded-lg px-2 py-2.5 text-left text-[13px] text-muted hover:bg-surface-2/70 hover:text-ink">
                 <Minimize2 size={14} /> Focus workspace
               </button>
-              <button type="button" onClick={() => { setDrawerOpen(false); logout(); }} className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-[13px] text-muted hover:bg-surface-2/70 hover:text-ink">
+              <button type="button" onClick={() => { setDrawerOpen(false); logout(); }} className="flex w-full items-center gap-2 rounded-lg px-2 py-2.5 text-left text-[13px] text-muted hover:bg-surface-2/70 hover:text-ink">
                 <LogOut size={14} /> Sign out
               </button>
             </div>

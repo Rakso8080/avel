@@ -629,12 +629,12 @@ export function ScreenAssistant() {
               whileHover={reduced ? undefined : { y: -2 }}
               whileTap={reduced ? undefined : { scale: 0.97 }}
               aria-label="Open Screen Intelligence assistant"
-              className="glass-strong group pointer-events-auto flex items-center gap-2.5 rounded-full border border-line/70 py-2 pl-2 pr-4 text-left shadow-lift transition-colors hover:border-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+              className="glass-strong group pointer-events-auto flex items-center gap-2.5 rounded-full border border-line/70 py-2 pl-2 pr-4 text-left shadow-lift transition-colors hover:border-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 max-sm:p-2 max-sm:gap-0"
             >
               <span className="grid h-8 w-8 place-items-center rounded-full bg-accent/15 text-accent transition-colors group-hover:bg-accent/25">
                 <Sparkles size={15} />
               </span>
-              <span className="flex flex-col leading-none">
+              <span className="flex flex-col leading-none max-sm:hidden">
                 <span className="text-[12.5px] font-semibold tracking-[-0.005em] text-ink">Ask Avel</span>
                 <span className="mt-1 hidden text-[9px] font-semibold uppercase tracking-[0.16em] text-muted sm:block">
                   Screen Intelligence

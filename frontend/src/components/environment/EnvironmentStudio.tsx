@@ -438,7 +438,7 @@ export function EnvironmentStudio() {
                 aria-pressed={active}
                 className={cn(
                   "group relative overflow-hidden rounded-[20px] border p-3 text-left transition-all duration-300",
-                  active ? "border-accent/70 bg-accent/[0.06] shadow-lift" : "border-line/70 bg-surface/40 hover:border-accent/40 hover:bg-surface-2/40",
+                  active ? "border-accent/70 bg-surface shadow-lift" : "border-line/70 bg-surface hover:border-accent/40",
                 )}
               >
                 <div

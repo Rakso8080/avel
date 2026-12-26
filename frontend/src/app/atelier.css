@@ -39,12 +39,26 @@
   .art-scene-veil {
     background-image: linear-gradient(
       180deg,
-      rgb(var(--canvas) / 0.9) 0%,
-      rgb(var(--canvas) / 0.84) 24%,
-      rgb(var(--canvas) / 0.64) 42%,
-      rgb(var(--canvas) / 0.24) 58%,
-      rgb(var(--canvas) / 0.04) 78%,
-      rgb(var(--canvas) / 0.3) 100%
+      rgb(var(--canvas) / 0.92) 0%,
+      rgb(var(--canvas) / 0.86) 24%,
+      rgb(var(--canvas) / 0.72) 42%,
+      rgb(var(--canvas) / 0.62) 56%,
+      rgb(var(--canvas) / 0.6) 74%,
+      rgb(var(--canvas) / 0.72) 100%
+    ) !important;
+  }
+  /* Dark themes: the moonlit sea is bright paint, so keep a stronger wash
+     behind content below the hero. Body text stays readable on phones. */
+  :root[data-mode="trading"] .art-scene-veil,
+  :root[data-mode="ai"] .art-scene-veil {
+    background-image: linear-gradient(
+      180deg,
+      rgb(var(--canvas) / 0.94) 0%,
+      rgb(var(--canvas) / 0.88) 24%,
+      rgb(var(--canvas) / 0.8) 42%,
+      rgb(var(--canvas) / 0.82) 56%,
+      rgb(var(--canvas) / 0.82) 74%,
+      rgb(var(--canvas) / 0.88) 100%
     ) !important;
   }
 }
@@ -453,8 +467,8 @@ body::before {
 .btn-sm { min-height: 36px; padding: 0 14px; font-size: 0.875rem; }
 .btn-lg { min-height: 48px; padding: 0 22px; font-size: 1rem; }
 @media (pointer: coarse) {
-  .btn-sm { min-height: 44px; }
-  .btn-ghost { min-width: 44px; min-height: 44px; }
+  .btn.btn-sm { min-height: 44px; }
+  [data-mode] .btn.btn-ghost { min-width: 44px; min-height: 44px; }
 }
 
 /* Inputs and selects — 16px text on a Solid surface. */

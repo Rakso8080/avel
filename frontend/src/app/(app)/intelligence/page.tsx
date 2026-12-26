@@ -229,7 +229,7 @@ export default function IntelligenceCommandCenterPage() {
             <span className="text-[10.5px] text-[#7c8aa8]">Task breakdown · parallel work · conflict checks · retries · consolidated report</span>
           </div>
           <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto]">
-            <div>
+            <div className="min-w-0">
               <textarea
                 id="mission-query"
                 data-testid="mission-query"
