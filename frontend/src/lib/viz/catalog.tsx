@@ -48,7 +48,7 @@ export const VIZ_CATALOG: VizDefinition[] = [
     tagline: "A realistic 3D Earth for markets, macro and trading sessions",
     description:
       "Twelve economies on one rotatable globe. Marker colour and size follow the selected indicator; gold rings show open sessions; the day/night terminator follows real UTC time. Select a country for its index, yields, macro readings and rule-based brief.",
-    dataNeeds: "Country indices, FX, 10Y yields, policy rates, inflation, GDP, unemployment and live sessions. Live when providers are connected, otherwise clearly labelled demo data.",
+    dataNeeds: "Country indices, FX, 10Y yields, policy rates, inflation, GDP, unemployment and live sessions. Live from free public sources and connected providers where available, otherwise clearly labelled demo data.",
     tags: ["Indices", "Macro", "Rates", "FX", "Sessions"],
     accent: "#5fb8e6",
     glyph: "globe",

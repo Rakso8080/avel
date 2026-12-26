@@ -20,6 +20,16 @@ from .catalog import BY_SYMBOL, CLASSES, INSTRUMENTS, Instrument, instrument_pub
 from .coingecko import CoinGeckoProvider
 from .demo import DEMO_NOTE, TIMEFRAMES, demo_candles, demo_fundamentals, demo_quote
 from .http_providers import FMPProvider, FinnhubProvider, TwelveDataProvider
+from .public_sources import (
+    FRANKFURTER_SYMBOLS,
+    FRED_SERIES,
+    TREASURY_SYMBOLS,
+    YAHOO_SYMBOLS,
+    FrankfurterProvider,
+    FredProvider,
+    TreasuryProvider,
+    YahooProvider,
+)
 
 FRESHNESS_LABELS = {"demo": "Demo data", "delayed": "Delayed", "live": "Live"}
 PROVIDER_CLASSES = {
@@ -29,10 +39,15 @@ PROVIDER_CLASSES = {
 }
 PROVIDER_META = {
     "coingecko": {"label": "CoinGecko", "kind": "market_data", "requires_key": False, "docs_url": "https://www.coingecko.com/en/api/documentation", "capabilities": "Crypto spot quotes, OHLC, market capitalisation"},
+    "yahoo": {"label": "Yahoo Finance", "kind": "market_data", "requires_key": False, "docs_url": "https://finance.yahoo.com/", "capabilities": "Free public endpoint: index and commodity quotes and price history; FX fallback and intraday. Delayed."},
+    "frankfurter": {"label": "Frankfurter (ECB)", "kind": "market_data", "requires_key": False, "docs_url": "https://frankfurter.dev/", "capabilities": "Free public endpoint: ECB daily reference FX rates and history."},
+    "us_treasury": {"label": "US Treasury", "kind": "market_data", "requires_key": False, "docs_url": "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve", "capabilities": "Free public endpoint: US Treasury daily par yield curve (2Y, 10Y, 30Y)."},
+    "fred": {"label": "FRED (St. Louis Fed)", "kind": "market_data", "requires_key": False, "docs_url": "https://fred.stlouisfed.org/", "capabilities": "Free public endpoint: US and euro area inflation, policy rate, unemployment, GDP and payrolls."},
     "finnhub": {"label": "Finnhub", "kind": "market_data", "requires_key": True, "docs_url": "https://finnhub.io/docs/api", "capabilities": "US equity quotes, candles, company news"},
     "fmp": {"label": "Financial Modeling Prep", "kind": "market_data", "requires_key": True, "docs_url": "https://site.financialmodelingprep.com/developer/docs", "capabilities": "Quotes, historical prices, economic calendar"},
     "twelvedata": {"label": "Twelve Data", "kind": "market_data", "requires_key": True, "docs_url": "https://twelvedata.com/docs", "capabilities": "Quotes and time series across asset classes"},
 }
+KEYLESS_PROVIDERS = {"coingecko", "yahoo", "frankfurter", "us_treasury", "fred"}
 
 
 def _downsample(values: list[float], target: int = 40) -> list[float]:
@@ -93,7 +108,7 @@ class MarketDataService:
         self.health: dict[str, dict[str, Any]] = {}
         for name, meta in PROVIDER_META.items():
             self.health[name] = {
-                "provider": name, "label": meta["label"], "status": "configured" if self._env_key(name) else ("available" if name == "coingecko" else "not_configured"),
+                "provider": name, "label": meta["label"], "status": "configured" if self._env_key(name) else ("available" if name in KEYLESS_PROVIDERS else "not_configured"),
                 "requires_key": meta["requires_key"], "last_ok": None, "last_error": None, "last_latency_ms": None,
                 "consecutive_failures": 0, "last_checked": None, "requests": 0,
             }
@@ -134,7 +149,7 @@ class MarketDataService:
         rows = []
         for name, meta in PROVIDER_META.items():
             h = dict(self.health.get(name, {}))
-            configured = bool(self._key(name, ctx)) or name == "coingecko"
+            configured = bool(self._key(name, ctx)) or name in KEYLESS_PROVIDERS
             disabled = self._is_disabled(name, ctx)
             h.update({
                 "configured": configured and not disabled,
@@ -181,6 +196,14 @@ class MarketDataService:
                     return {"ok": False, "message": str(body.get("message", "Twelve Data error"))[:200]}
                 if r.status_code >= 400:
                     return {"ok": False, "message": f"Twelve Data returned HTTP {r.status_code}"}
+            elif name == "yahoo":
+                await YahooProvider(self.http).ping()
+            elif name == "frankfurter":
+                await FrankfurterProvider(self.http).ping()
+            elif name == "us_treasury":
+                await TreasuryProvider(self.http).ping()
+            elif name == "fred":
+                await FredProvider(self.http).ping()
             else:
                 return {"ok": False, "message": "Unknown provider"}
             latency = round((time.perf_counter() - t0) * 1000, 1)
@@ -198,6 +221,14 @@ class MarketDataService:
             return FMPProvider(self.http, key)
         if name == "twelvedata":
             return TwelveDataProvider(self.http, key)
+        if name == "yahoo":
+            return YahooProvider(self.http)
+        if name == "frankfurter":
+            return FrankfurterProvider(self.http)
+        if name == "us_treasury":
+            return TreasuryProvider(self.http, self.cache)
+        if name == "fred":
+            return FredProvider(self.http, self.cache)
         return None
 
     def _provider_order(self, inst: Instrument, ctx: ProviderContext | None) -> list[str]:
@@ -207,6 +238,31 @@ class MarketDataService:
         else:
             order = ["fmp", "twelvedata", "finnhub"]
         return [n for n in order if n in enabled]
+
+    def _free_provider_order(self, inst: Instrument, ctx: ProviderContext | None) -> list[str]:
+        """Keyless public sources for this instrument. Off when FREE_DATA_SOURCES is false."""
+        if not self.settings.free_data_sources:
+            return []
+        if inst.asset_class in ("index", "commodity"):
+            candidates = ["yahoo"]
+        elif inst.asset_class == "forex":
+            candidates = ["frankfurter", "yahoo"]
+        elif inst.asset_class == "bond":
+            candidates = ["us_treasury"]
+        elif inst.asset_class == "macro":
+            candidates = ["fred"]
+        else:
+            candidates = []
+        supports = {
+            "yahoo": YAHOO_SYMBOLS,
+            "frankfurter": FRANKFURTER_SYMBOLS,
+            "us_treasury": TREASURY_SYMBOLS,
+            "fred": FRED_SERIES,
+        }
+        return [n for n in candidates if inst.symbol in supports[n] and not self._is_disabled(n, ctx)]
+
+    def _provider_chain(self, inst: Instrument, ctx: ProviderContext | None) -> list[str]:
+        return self._provider_order(inst, ctx) + self._free_provider_order(inst, ctx)
 
     # ── quote builders ───────────────────────────────────────────
     def _finalize(self, inst: Instrument, frag: dict, source: str, source_label: str, is_demo: bool, delayed: bool, fallback_reason: str | None = None) -> dict:
@@ -237,7 +293,7 @@ class MarketDataService:
             "is_demo": is_demo, "delayed": delayed, "freshness": freshness, "freshness_label": FRESHNESS_LABELS[freshness],
             "as_of": frag.get("as_of") or iso_now(), "fetched_at": iso_now(),
             "fallback_reason": fallback_reason,
-            "note": DEMO_NOTE if is_demo else None,
+            "note": DEMO_NOTE if is_demo else frag.get("note"),
             "extra": frag.get("extra") or {},
         }
 
@@ -303,7 +359,7 @@ class MarketDataService:
 
     async def _live_quote(self, inst: Instrument, ctx: ProviderContext | None) -> tuple[dict | None, str | None]:
         last_error: str | None = None
-        for name in self._provider_order(inst, ctx):
+        for name in self._provider_chain(inst, ctx):
             key = self._key(name, ctx)
             provider = self._make_http_provider(name, key or "")
             if provider is None:
@@ -349,7 +405,7 @@ class MarketDataService:
             inst = BY_SYMBOL[s]
             quote: dict | None = None
             fallback: str | None = None
-            if self._provider_order(inst, ctx):
+            if self._provider_chain(inst, ctx):
                 quote, fallback = await self._live_quote(inst, ctx)
             if quote is None:
                 if not self.settings.allow_demo_data:
@@ -416,8 +472,21 @@ class MarketDataService:
         self.cache.set(cache_key, result, self.settings.candle_cache_seconds)
         return result
 
+    @staticmethod
+    def _resolution_label(name: str, tf: str) -> str:
+        if name in ("finnhub", "yahoo") and tf == "4h":
+            return "4h (aggregated from hourly candles)"
+        if name == "frankfurter":
+            return "1D (ECB daily reference rates)" if tf == "1D" else f"{tf} (aggregated from daily ECB reference rates)"
+        if name == "us_treasury":
+            return "1D (daily US Treasury yield curve)" if tf == "1D" else f"{tf} (aggregated from daily Treasury yields)"
+        if name == "fred":
+            return "1D (FRED series, step-held between releases)" if tf == "1D" else f"{tf} (from FRED series, step-held between releases)"
+        return tf
+
     async def _live_candles(self, inst: Instrument, tf: str, ctx: ProviderContext | None) -> tuple[list[dict], str, bool, str, str]:
-        for name in self._provider_order(inst, ctx):
+        last_error: str | None = None
+        for name in self._provider_chain(inst, ctx):
             key = self._key(name, ctx)
             provider = self._make_http_provider(name, key or "")
             if provider is None:
@@ -432,18 +501,25 @@ class MarketDataService:
                 if len(bars) < 5:
                     raise ProviderError("Not enough candles returned", name)
                 has_volume = any(float(b.get("v") or 0) > 0 for b in bars)
-                resolution = tf if not (name == "finnhub" and tf == "4h") else "4h (aggregated from hourly candles)"
+                resolution = self._resolution_label(name, tf)
                 result = (bars, resolution, has_volume, name, provider.label)
                 self._mark_ok(name, (time.perf_counter() - t0) * 1000)
                 self.cache.set(cache_key, result, self.settings.candle_cache_seconds)
                 return result
             except Exception as exc:
+                last_error = f"{provider.label}: {exc}"
                 self._mark_error(name, str(exc) or exc.__class__.__name__, (time.perf_counter() - t0) * 1000)
-        raise ProviderError("No live provider returned candles for this symbol", "market_data")
+        raise ProviderError(last_error or "No live provider returned candles for this symbol", "market_data")
 
     def _candle_response(self, inst: Instrument, tf: str, bars: list[dict], source: str, source_label: str, is_demo: bool, delayed: bool, resolution: str, has_volume: bool, fallback_reason: str | None, requested_limit: int) -> dict:
         sliced = bars[-requested_limit:]
         freshness = "demo" if is_demo else ("delayed" if delayed else "live")
+        if is_demo:
+            note = DEMO_NOTE
+        elif source in ("frankfurter", "us_treasury", "fred"):
+            note = "Published reference data. May be delayed."
+        else:
+            note = "Third-party market data. May be delayed. Confirm with your executing broker before trading."
         return {
             "symbol": inst.symbol,
             "name": inst.name,
@@ -458,7 +534,7 @@ class MarketDataService:
                 "as_of": iso_from_ts(sliced[-1]["t"]) if sliced else None,
                 "fetched_at": iso_now(),
                 "fallback_reason": fallback_reason,
-                "note": DEMO_NOTE if is_demo else "Third-party market data. May be delayed. Confirm with your executing broker before trading.",
+                "note": note,
                 "unit": inst.unit, "currency": inst.currency,
             },
         }
@@ -484,7 +560,7 @@ class MarketDataService:
                     self._mark_error("coingecko", str(exc) or exc.__class__.__name__)
             else:
                 fallback_reason = "CoinGecko is disabled in Settings → Data providers"
-        elif self._provider_order(inst, ctx):
+        elif self._provider_chain(inst, ctx):
             try:
                 bars, resolution, has_volume, name, label = await self._live_candles(inst, tf, ctx)
                 return self._candle_response(inst, tf, bars, name, label, False, True, resolution, has_volume, None, limit)

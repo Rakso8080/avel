@@ -6,7 +6,6 @@ import logging
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from typing import Any
-from zoneinfo import ZoneInfo
 
 from fastapi import Depends, FastAPI, Query, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
@@ -17,6 +16,7 @@ from . import __version__
 from .config import get_settings
 from .database import SessionLocal, get_db, init_db
 from .deps import user_from_token
+from .features.push import in_quiet_hours, send_push_to_user
 from .marketdata.base import ProviderError, iso_now
 from .marketdata.service import get_market_service
 from .models import Notification, User
@@ -32,6 +32,7 @@ from .routers import features as features_router
 from .routers import market as market_router
 from .routers import portfolio as portfolio_router
 from .routers import providers as providers_router
+from .routers import push as push_router
 from .routers import risk as risk_router
 from .routers import trade as trade_router
 from .routers import trading as trading_router
@@ -47,38 +48,26 @@ logger = logging.getLogger("avel")
 settings = get_settings()
 
 
-def _in_quiet_hours(user: User, now_utc: datetime) -> bool:
-    prefs = user.preferences or {}
-    quiet = (prefs.get("notifications") or {}).get("quiet_hours") or {}
-    if not quiet.get("enabled"):
-        return False
-    try:
-        local = now_utc.astimezone(ZoneInfo(user.timezone or "UTC"))
-    except Exception:
-        return False
-    current = local.strftime("%H:%M")
-    start = str(quiet.get("start") or "22:00")
-    end = str(quiet.get("end") or "07:00")
-    if start <= end:
-        return start <= current < end
-    return current >= start or current < end
-
-
-async def _notify(db: Session, user_id: int, title: str, body: str, kind: str, severity: str = "info", link: str = "", details: dict[str, Any] | None = None) -> None:
-    """Persist an in-app notification and push it over WebSocket (unless quiet hours suppress it)."""
+async def _notify(db: Session, user_id: int, title: str, body: str, kind: str, severity: str = "info", link: str = "", details: dict[str, Any] | None = None, push: bool = False) -> None:
+    """Persist an in-app notification and push it over WebSocket and Web Push (unless quiet hours suppress it)."""
     user = db.get(User, user_id)
     note = Notification(user_id=user_id, title=title[:200], body=body[:1000], kind=kind, severity=severity, link=link[:200])
     db.add(note)
     db.commit()
     db.refresh(note)
     suppress = False
-    if user is not None and severity not in ("critical",) and _in_quiet_hours(user, datetime.now(timezone.utc)):
+    if user is not None and severity != "critical" and in_quiet_hours(user, datetime.now(timezone.utc)):
         suppress = True
     if not suppress:
         await emit(user_id, "notification", kind, {
             "id": note.id, "title": note.title, "body": note.body, "kind": note.kind, "severity": note.severity,
             "link": note.link, "created_at": note.created_at.isoformat() if note.created_at else iso_now(), **(details or {}),
         })
+        if push:
+            try:
+                await send_push_to_user(db, user_id, note.title, note.body, url=note.link or "/", tag=f"{kind}-{note.id}", kind=kind, severity=severity)
+            except Exception as exc:  # pragma: no cover - push must never break the worker
+                logger.warning("web push failed: %s", exc)
 
 
 async def _background_tick(service: Any) -> None:
@@ -99,13 +88,21 @@ async def _background_tick(service: Any) -> None:
                     .order_by(Notification.id.desc()).first()
                 )
                 user = db.get(User, item["user_id"])
-                suppress = user is not None and _in_quiet_hours(user, datetime.now(timezone.utc))
+                severity = item.get("severity", "info")
+                suppress = user is not None and severity != "critical" and in_quiet_hours(user, datetime.now(timezone.utc))
                 if not suppress:
                     await emit(item["user_id"], "notification", "alert", {
                         "id": note.id if note else None, "title": item["title"], "body": item["body"],
-                        "kind": "alert", "severity": item.get("severity", "info"), "link": item.get("link", ""),
+                        "kind": "alert", "severity": severity, "link": item.get("link", ""),
                         "symbol": item.get("symbol"),
                     })
+                    try:
+                        await send_push_to_user(
+                            db, item["user_id"], item["title"], item["body"], url=item.get("link", ""),
+                            tag=f"alert-{item.get('alert_id')}", kind="alert", severity=severity,
+                        )
+                    except Exception as exc:  # pragma: no cover - push must never break the worker
+                        logger.warning("web push failed: %s", exc)
                 await emit(item["user_id"], "alerts", "triggered", {"alert_id": item.get("alert_id"), "symbol": item.get("symbol"), "title": item["title"]})
         except Exception as exc:  # pragma: no cover - worker resilience
             db.rollback()
@@ -115,7 +112,7 @@ async def _background_tick(service: Any) -> None:
         try:
             notifications = await process_all_accounts(db, service)
             for n in notifications:
-                await _notify(db, n["user_id"], n["title"], n.get("body", ""), n.get("kind", "paper_trade"), n.get("severity", "info"), n.get("link", "/paper"), {"event": n.get("event"), "symbol": n.get("symbol")})
+                await _notify(db, n["user_id"], n["title"], n.get("body", ""), n.get("kind", "paper_trade"), n.get("severity", "info"), n.get("link", "/paper"), {"event": n.get("event"), "symbol": n.get("symbol")}, push=True)
         except Exception as exc:  # pragma: no cover
             db.rollback()
             logger.warning("paper processing failed: %s", exc)
@@ -142,7 +139,7 @@ async def _background_tick(service: Any) -> None:
                     .filter(Notification.user_id == f["user_id"], Notification.kind == "playlist", Notification.title == f["title"])
                     .order_by(Notification.id.desc()).first()
                 )
-                suppress = user is not None and _in_quiet_hours(user, datetime.now(timezone.utc))
+                suppress = user is not None and in_quiet_hours(user, datetime.now(timezone.utc))
                 if not suppress:
                     await emit(f["user_id"], "notification", "playlist", {
                         "id": note.id if note else None, "title": f["title"], "body": f["body"], "kind": "playlist",
@@ -213,7 +210,7 @@ def create_app() -> FastAPI:
     async def provider_error_handler(_request, exc: ProviderError):
         return JSONResponse(status_code=503, content={"detail": str(exc) or "Market data provider unavailable"})
 
-    for module in (auth_router, market_router, ai_router, agents_router, ai_actions_router, discovery_router, providers_router, features_router, portfolio_router, risk_router, trading_router, trade_router, brokers_router, wallets_router, unified_router, events_router, world_router, visualizations_router, command_center_router):
+    for module in (auth_router, market_router, ai_router, agents_router, ai_actions_router, discovery_router, providers_router, push_router, features_router, portfolio_router, risk_router, trading_router, trade_router, brokers_router, wallets_router, unified_router, events_router, world_router, visualizations_router, command_center_router):
         app.include_router(module.router)
     app.include_router(workspace_router.watchlists_router)
     app.include_router(workspace_router.playlists_router)

@@ -57,6 +57,7 @@ class User(Base):
     wallets = relationship("WalletAccount", back_populates="user", cascade="all, delete-orphan")
     live_orders = relationship("LiveOrder", back_populates="user", cascade="all, delete-orphan")
     wallpaper = relationship("UserWallpaper", back_populates="user", cascade="all, delete-orphan", uselist=False)
+    push_subscriptions = relationship("PushSubscription", back_populates="user", cascade="all, delete-orphan")
 
 
 class Watchlist(Base):
@@ -351,6 +352,44 @@ class GeneratedReport(Base):
     created_at = Column(DateTime(timezone=True), default=utcnow)
 
     user = relationship("User", back_populates="saved_reports")
+
+
+class PushSubscription(Base):
+    """A browser Web Push subscription for one user device.
+
+    Holds the push service endpoint and the browser's public encryption keys
+    only. No private key or secret is stored here.
+    """
+
+    __tablename__ = "push_subscriptions"
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    endpoint = Column(Text, nullable=False)
+    endpoint_hash = Column(String(64), nullable=False, unique=True, index=True)
+    p256dh = Column(String(255), nullable=False)
+    auth = Column(String(255), nullable=False)
+    device_label = Column(String(80), default="")
+    user_agent = Column(String(300), default="")
+    enabled = Column(Boolean, default=True)
+    failure_count = Column(Integer, default=0)
+    last_error = Column(String(300), default="")
+    last_success_at = Column(DateTime(timezone=True), nullable=True)
+    last_failure_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), default=utcnow)
+    updated_at = Column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+    user = relationship("User", back_populates="push_subscriptions")
+
+
+class AppSetting(Base):
+    """Server-side key/value store for generated settings such as VAPID keys."""
+
+    __tablename__ = "app_settings"
+
+    key = Column(String(80), primary_key=True)
+    value = Column(Text, nullable=False)
+    updated_at = Column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
 
 class ProviderCredential(Base):

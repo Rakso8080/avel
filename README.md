@@ -316,7 +316,11 @@ Avel Trading Pannel uses a tiered market data layer (`backend/app/marketdata/`):
 | Source | Status in this build |
 | --- | --- |
 | **CoinGecko public API** | Real, keyless, live crypto quotes and candles. Tight rate limits apply; on failure Avel Trading Pannel falls back to **labelled demo data** with the reason shown. |
-| **Demo generator** | Deterministic simulated data for indices, equities, FX, commodities, bonds and macro, always flagged `is_demo` / “Demo data”. It is never presented as real. |
+| **Yahoo Finance chart endpoint** | Real, keyless, unofficial and delayed. Index and commodity futures quotes and OHLC history (1h, 4h, 1D, 1W), USD/CNH quotes and FX intraday history. On by default; may be rate-limited. |
+| **Frankfurter (ECB reference rates)** | Real, keyless. Daily ECB reference FX rates for nine major pairs: quotes and 1D / 1W history. Published on working days only. |
+| **US Treasury yield curve** | Real, keyless. Daily par yields for US 2Y, 10Y and 30Y: quotes and 1D / 1W history. |
+| **FRED (St. Louis Fed)** | Real, keyless. US CPI and core CPI (year-over-year), effective federal funds rate, unemployment, GDP growth and nonfarm payrolls, plus euro area HICP and the ECB deposit facility rate. |
+| **Demo generator** | Deterministic simulated data for instruments without a live source (equities, non-US government yields, UK/Japan/China macro series, equity fundamentals) and as the fallback when a live source fails. Always flagged `is_demo` / “Demo data”. It is never presented as real. |
 | **Finnhub, FMP, Twelve Data** (BYOK) | Adapters are implemented and can be enabled with keys in Settings or environment. They could not be verified against live accounts in the authoring environment. |
 | **News / calendar** | Avel Demo Wire (24 synthetic items) and a synthetic demo calendar; optional Finnhub/FMP feeds when keys exist. |
 
@@ -344,6 +348,10 @@ Copy `.env.example` to `backend/.env` (or use `docker compose`). Key settings:
 | `DATABASE_URL` | `sqlite:///...` by default; PostgreSQL via `postgresql+psycopg://...`. |
 | `CORS_ORIGINS` | Comma-separated browser origins. |
 | `ALLOW_DEMO_DATA` | Allow labelled demo fallback (`true` by default). |
+| `FREE_DATA_SOURCES` | Use the free keyless public sources (Yahoo Finance, Frankfurter/ECB, US Treasury, FRED) for indices, commodities, FX, US yields and macro (`true` by default). Set to `false` to use labelled demo data for those instruments. |
+| `WEB_PUSH_ENABLED` | Send phone notifications (Web Push) for price and paper-order alerts (`true` by default). |
+| `VAPID_SUBJECT` | Contact address (`mailto:` or `https:`) sent with Web Push VAPID claims. |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | Optional own VAPID key pair (private key = base64url DER, PKCS#8). When empty, a pair is generated on first use and stored in the database (`app_settings`). Keep the pair stable: a new pair invalidates existing browser subscriptions, so turn phone notifications on again on each device. |
 | `FINNHUB_API_KEY`, `FMP_API_KEY`, `TWELVE_DATA_API_KEY`, `COINGECKO_API_KEY` | Optional server-side market data keys. |
 | `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` | Optional LLM narrative synthesis. |
 | `ALPACA_PAPER` | Default Alpaca environment flag (users choose paper/live when connecting). |
@@ -358,12 +366,30 @@ The custom `frontend/server.mjs` proxies `/api` and `/ws` to
 Provider keys saved in Settings are encrypted at rest, never returned to the
 browser (only a short hint), and can be tested and removed.
 
+### Phone notifications (Web Push)
+
+The installed app can receive price-alert and paper-order notifications while
+it is closed. Open Settings → Notifications, turn on **Phone notifications (Web
+Push)** and allow notifications for the site. **Send test notification** checks
+the device, and the device list shows saved browsers and phones with their last
+delivery; each can be removed. Web Push needs a secure context (HTTPS or
+`localhost`) and the production build, which registers the service worker
+(`public/sw.js`). On iPhone and iPad, notifications work only after the app is
+added to the Home Screen and opened from there (iOS 16.4 or later).
+
+The backend sends pushes from the background worker for every triggered price
+alert and paper-order event (`backend/app/features/push.py`). Quiet hours
+suppress phone notifications. A subscription that the push service reports as
+gone (HTTP 404 or 410) is deleted; after 8 failed deliveries in a row a device
+is switched off. The API is in `docs/API.md`, and each user can save up to 10
+devices.
+
 ---
 
 ## Tests & checks
 
 ```bash
-cd backend && .venv/bin/python -m pytest tests -q          # 162 tests (161 passed + 1 flaky; passes alone)
+cd backend && .venv/bin/python -m pytest tests -q          # 176 tests (175 passed + 1 flaky rate-limit test; passes alone)
 cd backend && ../.venv/bin/python tests/api_smoke.py     # full route smoke script (needs the API running)
 cd frontend && npx tsc --noEmit                          # clean
 cd frontend && npm run build                             # 32 routes, production build OK
@@ -372,7 +398,10 @@ cd frontend && npm run build                             # 32 routes, production
 Backend tests cover the portfolio/risk engine, trading engine (strategies,
 backtests, paper engine, brokers catalogue), market features (news, calendar,
 scanner, map, alerts, reports, AI agents), the realtime event log/polling
-fallback, and `tests/test_live_platform.py`: broker adapters with mocked HTTP
+fallback, `tests/test_public_data.py` (the free keyless sources Yahoo Finance,
+Frankfurter, US Treasury and FRED through mocked HTTP: quotes, candles,
+inflation transforms, demo fallback labels, health and provider API rules), and
+`tests/test_live_platform.py`: broker adapters with mocked HTTP
 transports (Alpaca/Kraken/Coinbase order mapping and signing helpers), the
 guarded live-broker API with a fake Alpaca adapter (permissions, preview,
 confirmation, limits, idempotency, duplicate protection, replace, cancel-all),
@@ -528,9 +557,20 @@ More detail: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and
   unavailable. No valid broker keys were available, so live order placement,
   balances and cancel-all were exercised only with mocked transports and a fake
   adapter; real-account verification is still needed.
-- **Market data providers:** CoinGecko is the only live source; other provider
-  adapters are untested without keys. Most non-crypto instruments therefore use
-  labelled demo data in this build.
+- **Market data providers:** CoinGecko (crypto) is live. Free public sources
+  cover indices and commodity futures (Yahoo Finance), major FX pairs
+  (Frankfurter/ECB, with Yahoo Finance for USD/CNH and intraday), US Treasury
+  yields (US Treasury daily yield curve) and US / euro area macro readings
+  (FRED). These free endpoints are reference or unofficial feeds: delayed, no
+  SLA, and they can be rate-limited. Each failure falls back to labelled demo
+  data with the reason shown. Equities, non-US government yields (DE10Y, UK10Y,
+  JP10Y), UK / Japan / China macro series, equity fundamentals, news and the
+  calendar remain labelled demo data unless a BYOK provider key is added.
+  Intraday (1h, 4h) candles for US yields, FRED macro series and ECB reference
+  FX are not available, so those timeframes show labelled demo candles. USD/CNH
+  daily history is not available, so its candles are demo-labelled while its
+  quote is live. Finnhub, FMP and Twelve Data adapters are untested without
+  keys.
 - **Wallets:** Phantom supports public reads and user-approved SOL transfers
   (SPL token sends are not enabled in this build — use Phantom itself).
   Injected EVM wallets (MetaMask/Brave/Rabby) support balances, ERC-20 reads,
@@ -552,11 +592,14 @@ More detail: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and
 - **Default workspace** is saved as a preference, but the workspace builder
   still opens your last active workspace; the Settings hint says so.
 - **Visualizations and workspaces:** the eight flagship and six compact views read the platform's own data layer. Non-crypto quotes and many macro series are labelled demo data, and correlations over demo series are close to zero by construction because the demo generator produces independent price paths (live crypto series do show the expected high correlations). There are no options-chain, order-book depth, on-chain indexer, fundamentals, DeFi or supply-chain feeds, so the planned views appear only in the library roadmap, not as scenes. Globe capital-flow arcs and network edges marked computed or reference are not measured flows. Portfolio positions, template availability and AI activity reflect real backend data only. The "AI builder" matches keywords to templates and symbols deterministically, not with a language model, and says so in the dialog. Edge resize and drag were exercised with a mouse emulator; touch devices use the stack layout.
-- **World Monitor** fundamentals (inflation, policy rates, GDP growth,
-  unemployment, 10-year yields, some FX references) are labelled demo data or
-  simulated demo references until a provider key supplies them. Globe flows are
-  computed proxies, not measured capital flows. WebGL is required for the 3D
-  globe; without it the page falls back to the country and table views.
+- **World Monitor** readings use the free public sources where they exist:
+  index, FX and commodity quotes, US 10Y yield, and US / euro area inflation,
+  policy rates, GDP growth and unemployment. Readings without a free source
+  (UK, Japan and China inflation and China GDP growth, non-US 10Y yields, and
+  the demo references for countries without a catalog series) stay labelled
+  demo data or simulated demo references. Globe flows are computed proxies,
+  not measured capital flows. WebGL is required for the 3D globe; without it the
+  page falls back to the country and table views.
 - **Screen Intelligence** sends structured screen context, not screenshots. It
   runs the existing multi-agent orchestrator (rule-based synthesis unless an
   OpenAI/Anthropic key is configured) and saves each answer to the research

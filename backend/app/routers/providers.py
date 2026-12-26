@@ -18,11 +18,17 @@ from ..security import decrypt_secret, encrypt_secret, secret_hint
 
 router = APIRouter(prefix="/api", tags=["providers"])
 
-MARKET_PROVIDERS = ["coingecko", "finnhub", "fmp", "twelvedata"]
+MARKET_PROVIDERS = ["coingecko", "yahoo", "frankfurter", "us_treasury", "fred", "finnhub", "fmp", "twelvedata"]
 ALL_PROVIDERS = MARKET_PROVIDERS + list(AI_PROVIDER_META.keys())
+# Free keyless public sources. They never take an API key.
+FREE_PUBLIC_PROVIDERS = {"yahoo", "frankfurter", "us_treasury", "fred"}
 
 PROVIDER_INFO = {
     "coingecko": {"label": "CoinGecko", "kind": "market_data", "requires_key": False, "docs_url": "https://www.coingecko.com/en/api/documentation", "capabilities": "Crypto spot quotes, OHLC, market capitalisation, dominance"},
+    "yahoo": {"label": "Yahoo Finance", "kind": "market_data", "requires_key": False, "docs_url": "https://finance.yahoo.com/", "capabilities": "Free public endpoint: index and commodity quotes and price history; FX fallback and intraday. Delayed."},
+    "frankfurter": {"label": "Frankfurter (ECB)", "kind": "market_data", "requires_key": False, "docs_url": "https://frankfurter.dev/", "capabilities": "Free public endpoint: ECB daily reference FX rates and history."},
+    "us_treasury": {"label": "US Treasury", "kind": "market_data", "requires_key": False, "docs_url": "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve", "capabilities": "Free public endpoint: US Treasury daily par yield curve (2Y, 10Y, 30Y)."},
+    "fred": {"label": "FRED (St. Louis Fed)", "kind": "market_data", "requires_key": False, "docs_url": "https://fred.stlouisfed.org/", "capabilities": "Free public endpoint: US and euro area inflation, policy rate, unemployment, GDP and payrolls."},
     "finnhub": {"label": "Finnhub", "kind": "market_data", "requires_key": True, "docs_url": "https://finnhub.io/docs/api", "capabilities": "US equity quotes, candles, company news"},
     "fmp": {"label": "Financial Modeling Prep", "kind": "market_data", "requires_key": True, "docs_url": "https://site.financialmodelingprep.com/developer/docs", "capabilities": "Quotes, historical prices, economic calendar"},
     "twelvedata": {"label": "Twelve Data", "kind": "market_data", "requires_key": True, "docs_url": "https://twelvedata.com/docs", "capabilities": "Quotes and time series across asset classes"},
@@ -65,6 +71,8 @@ def _clear_cache(provider: str) -> None:
     else:
         service.cache.delete_prefix(f"quote:{provider}:")
         service.cache.delete_prefix(f"candles:{provider}")
+    if provider in FREE_PUBLIC_PROVIDERS:
+        service.cache.delete_prefix("free:")
     service.cache.delete_prefix("demoquote:")
 
 
@@ -86,12 +94,13 @@ def _provider_rows(db: Session, user: User, ctx: ProviderContext) -> dict[str, l
         info = PROVIDER_INFO[name]
         disabled = name in ctx.disabled
         env = _env_key(name)
-        source = "user" if cred and cred.enabled else ("disabled" if disabled else ("environment" if env else ("public" if name == "coingecko" and not cred else None)))
+        source = "user" if cred and cred.enabled else ("disabled" if disabled else ("environment" if env else ("public" if not info["requires_key"] and not cred else None)))
         h.update({
             "kind": "market_data", "key_hint": cred.key_hint if cred else "", "source": source,
             "enabled": not disabled, "capabilities": info["capabilities"], "docs_url": info["docs_url"],
+            "accepts_key": bool(info["requires_key"] or name == "coingecko"),
             "last_tested_at": _iso(cred.last_tested_at) if cred else None, "last_test_ok": cred.last_test_ok if cred else None,
-            "last_test_message": cred.last_test_message or "" if cred else "", "priority": 1 if name != "coingecko" else 0,
+            "last_test_message": cred.last_test_message or "" if cred else "", "priority": 0 if name == "coingecko" else (2 if not info["requires_key"] else 1),
         })
         market_rows.append(h)
     for name, meta in AI_PROVIDER_META.items():
@@ -138,6 +147,8 @@ def list_providers(user: CurrentUser, db: DbSession) -> dict[str, Any]:
 def save_key(provider: str, payload: ProviderKeyIn, user: CurrentUser, db: DbSession) -> dict[str, Any]:
     if provider not in ALL_PROVIDERS:
         raise HTTPException(status_code=404, detail="Unknown provider")
+    if provider in FREE_PUBLIC_PROVIDERS:
+        raise HTTPException(status_code=400, detail=f"{PROVIDER_INFO[provider]['label']} is a free public source. It does not use an API key.")
     key = payload.api_key.strip()
     if len(key) < 8 or len(key) > 512:
         raise HTTPException(status_code=400, detail="API key must be between 8 and 512 characters.")
@@ -216,11 +227,9 @@ async def test_provider(provider: str, payload: ProviderTestIn, user: CurrentUse
     ctx = build_provider_context(db, user)
     cred = _credential(db, user, provider)
     key = (payload.api_key or "").strip() or ctx.keys.get(provider) or _env_key(provider)
-    if provider == "coingecko":
-        key = (payload.api_key or "").strip() or ctx.keys.get(provider) or _env_key(provider)
-        result = await get_market_service().test_provider(provider, key)
-    elif provider in MARKET_PROVIDERS:
-        if not key:
+    if provider in MARKET_PROVIDERS:
+        needs_key = bool(PROVIDER_INFO[provider]["requires_key"])
+        if needs_key and not key:
             result = {"ok": False, "message": "API key required"}
         else:
             result = await get_market_service().test_provider(provider, key)

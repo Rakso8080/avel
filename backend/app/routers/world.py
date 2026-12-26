@@ -359,8 +359,8 @@ async def _snapshot(db: Any, user: Any) -> dict[str, Any]:
         "sessions": status.get("sessions", []),
         "data_status": {"total": len(present), "live": live_n, "demo": demo_n, "label": f"{live_n} live/delayed · {demo_n} simulated demo"},
         "methodology": [
-            "Index quotes and candles come from the market-data layer. Unkeyed instruments are simulated demo data and are labelled per field.",
-            "Inflation, policy rates, GDP growth, unemployment and 10-year yields are macro series; when no provider is connected they are labelled demo or simulated demo reference.",
+            "Index quotes and candles, FX rates, commodity prices and US Treasury yields come from the market-data layer: connected providers and free public sources (Yahoo Finance, Frankfurter/ECB, US Treasury) when reachable. Instruments without a live source, such as non-US government yields, are simulated demo data and are labelled per field.",
+            "Inflation, policy rates, GDP growth and unemployment use free FRED series when available (US and euro area); other countries use labelled demo or simulated demo references.",
             "Momentum flows are a computed proxy from 1-week index return gaps. Trade corridors are reference links whose intensity follows linked benchmark moves. Neither is measured capital flow data.",
             "Sessions use the world clock and exchange schedules in UTC converted per venue.",
         ],

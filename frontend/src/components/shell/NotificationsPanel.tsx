@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { syncPushSubscription } from "@/lib/push";
 import { useRealtime } from "@/lib/realtime";
 import { useToast } from "@/lib/toast";
 import type { AppNotification } from "@/lib/types";
@@ -59,6 +60,11 @@ export function useNotificationFeed(): NotificationFeed {
     const id = window.setInterval(() => void refresh(), 45000);
     return () => window.clearInterval(id);
   }, [refresh]);
+
+  // Keep the phone's Web Push subscription registered with the server.
+  useEffect(() => {
+    void syncPushSubscription();
+  }, []);
 
   useEffect(() => {
     return subscribe((event) => {

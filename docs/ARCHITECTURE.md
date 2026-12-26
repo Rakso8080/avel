@@ -29,8 +29,9 @@
 │                trading · workspace (watchlists/playlists/notes/journal/workspaces) │
 │                events (polling fallback)                                           │
 │  ws.py         ConnectionManager: per-user sockets + bounded per-user event log    │
-│  marketdata/   catalog (92 instruments) · demo generator · CoinGecko · Finnhub /   │
-│                FMP / TwelveData adapters · MarketService (cache, fallback, health) │
+│  marketdata/   catalog (92 instruments) · demo generator · CoinGecko · free public │
+│                sources (Yahoo, Frankfurter, US Treasury, FRED) · BYOK adapters ·    │
+│                MarketService (cache, fallback, health)                             │
 │  analytics/    indicators · market_time · portfolio · risk · strategies ·          │
 │                backtest · paper · brokers (Alpaca + catalogue)                     │
 │  features/     news · calendar · scanner · global_map · alerts · reports ·         │
@@ -40,7 +41,7 @@
 │  main.py       lifespan (init_db, seed, background worker), CORS, /api/health, /ws │
 └───────────────┬───────────────────────────────────────┬────────────────────────────┘
                 │ SQLAlchemy 2                          │ HTTPS (server-side keyless or BYOK)
-        SQLite (default) / PostgreSQL 16          CoinGecko · optional Finnhub/FMP/TwelveData
+                 SQLite (default) / PostgreSQL 16          CoinGecko · free public sources · optional Finnhub/FMP/TwelveData
                                                    optional OpenAI/Anthropic/Alpaca
 ```
 
@@ -59,7 +60,7 @@
 
 ### 2.2 Market data layer
 
-`marketdata/catalog.py` defines 92 instruments across six asset classes plus
+`marketdata/catalog.py` defines 108 instruments across six asset classes plus
 macro series, along with exchanges, sessions, commodity regions and trade
 corridors. `MarketService` (`marketdata/service.py`) is the single entry point
 for quotes, candles, indicators, asset detail, overview, search, correlation and
@@ -70,16 +71,25 @@ For each capability the service resolves data in this order:
 1. **Provider adapter** if a key is available (per-user BYOK from
    `ProviderContext`, else server setting): CoinGecko for crypto; Finnhub, FMP or
    Twelve Data for other classes when configured.
-2. **Demo generator** (`marketdata/demo.py`) when no adapter applies or the
+2. **Free keyless public sources** (`marketdata/public_sources.py`) when
+   `FREE_DATA_SOURCES` is true and the instrument has a mapping: Yahoo Finance
+   for indices, commodity futures and FX fallback / intraday; Frankfurter (ECB
+   reference rates) for major FX pairs; US Treasury daily yield curve for US2Y,
+   US10Y and US30Y; FRED for US and euro area macro series. Each source is tried
+   in order; an intraday request that a daily source cannot serve (for example
+   US yields on 1h) moves to the next source, then to demo. Results are labelled
+   `is_demo=False`, `freshness="delayed"` with the source name and a note.
+3. **Demo generator** (`marketdata/demo.py`) when no adapter applies or every
    adapter fails, and `ALLOW_DEMO_DATA` is true. Output is deterministic from
    the symbol, weekly/Daily/hourly bars skip weekends for non-crypto, and every
    row is labelled `is_demo=True`, `freshness="demo"` with a `fallback_reason`
    when a provider failed.
-3. **Explicit error** (503) when demo data is disabled and no live source works.
+4. **Explicit error** (503) when demo data is disabled and no live source works.
 
 Quotes are cached in-process for `QUOTE_CACHE_SECONDS` (40 s) and candles for
-`CANDLE_CACHE_SECONDS` (900 s). CoinGecko calls are spaced out and back off on
-HTTP 429; failures fall back per the rules above. Each quote carries:
+`CANDLE_CACHE_SECONDS` (900 s). Raw US Treasury and FRED downloads are cached
+for 3600 s under `free:` cache keys. CoinGecko calls are spaced out and back off
+on HTTP 429; failures fall back per the rules above. Each quote carries:
 `source`, `source_label`, `is_demo`, `delayed`, `freshness`, `freshness_label`,
 `as_of`, optional `fallback_reason` and `note`.
 
@@ -243,20 +253,42 @@ block WebSockets (some corporate proxies and preview gateways).
 
 Every `BACKGROUND_WORKER_SECONDS` (default 25 s) the worker:
 
-1. evaluates alerts and emits `alerts.triggered` + notification events;
-2. processes paper accounts (limit fills, stop/target exits) and notifies;
+1. evaluates alerts and emits `alerts.triggered` + notification events, and
+   sends a Web Push to each enabled device of the alert owner;
+2. processes paper accounts (limit fills, stop/target exits) and notifies,
+   including a Web Push for each paper-order event;
 3. evaluates followed playlists for moves ≥ 3% (one notification per symbol
    per day) and notifies.
 
-Quiet hours in user preferences suppress notification pushes (critical
-severity excepted). Notification rows are always stored.
+Quiet hours in user preferences suppress notification pushes and Web Push
+(critical severity excepted). Notification rows are always stored.
+
+### 2.7.1 Web Push (`features/push.py`, `routers/push.py`)
+
+Browser subscriptions are saved through `POST /api/push/subscribe` (the
+installed app calls it after the user turns on **Phone notifications (Web
+Push)** in Settings → Notifications, or on app load when the server has no
+record for the browser's existing subscription) and stored in
+`push_subscriptions` per user and device. VAPID keys come from
+`VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` when set; otherwise a P-256 pair is
+generated on first use and kept in `app_settings`. If the server key changes,
+the Settings switch replaces the browser subscription. Delivery uses
+`pywebpush` with the base64url DER private key, a JSON payload `{title, body,
+url, tag, kind, severity}` and a 1-hour TTL by default; the worker applies
+quiet hours with the user's `timezone` before it calls delivery. The service worker
+(`frontend/public/sw.js`) shows the notification and opens `url` on tap. A push
+service response of HTTP 404 or 410 deletes the subscription; other failures
+increment `failure_count`, and 8 in a row switch the device off. The server's
+worker sends while no app tab is open; if the server is stopped, no push is
+sent until it runs again.
 
 ### 2.8 Data model (SQLAlchemy 2)
 
 `User`, `Watchlist(+Item)`, `Playlist(+Item)`, `Portfolio`, `Transaction`,
 `Note`, `Alert`, `Notification`, `JournalEntry`, `Strategy(+Version)`,
 `BacktestRun`, `PaperAccount(+Position, +Order)`, `ResearchReport`,
-`GeneratedReport`, `ProviderCredential`, `BrokerConnection` (now also
+`GeneratedReport`, `ProviderCredential`, `PushSubscription`, `AppSetting`,
+`BrokerConnection` (now also
 `day_start_equity` / `day_start_date` for daily-loss limits), `WalletAccount`
 (tracked public addresses, unique per user + chain + address), `LiveOrder`
 (local live-broker order log with idempotent client order IDs), `AIUsage`,

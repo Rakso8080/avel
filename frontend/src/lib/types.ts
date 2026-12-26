@@ -740,6 +740,7 @@ export interface ProviderRow {
   configured: boolean;
   disabled?: boolean;
   requires_key: boolean;
+  accepts_key?: boolean;
   status?: string;
   source?: string | null;
   key_hint?: string;

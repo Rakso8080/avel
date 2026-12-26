@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 import { normalizePersonalization, useAuth } from "@/lib/auth";
 import { useToast } from "@/lib/toast";
+import { disablePush, enablePush, fetchPushStatus, hasLocalPushSubscription, isIOS, isStandalone, notificationPermission, pushSupported, removePushDevice, sendTestPush, type PushDevice, type PushStatus } from "@/lib/push";
 import { cn, fmtDate, relativeTime } from "@/lib/format";
 import type { AuditLogRow, Mode, ProviderRow, ProvidersResponse, User, Workspace } from "@/lib/types";
 import { Badge, ErrorState, LoadingBlock, Modal, PageHeader, SectionHeading, Segmented, Spinner, Toggle } from "@/components/ui";
@@ -598,6 +599,7 @@ function NotificationsSection() {
   return (
     <SettingsSection id="notifications" kicker="Alerts" title="Notifications" description="Avel Trading Pannel sends notifications over its realtime channel for triggered price and indicator alerts, followed-playlist moves and paper-trading events. The bell in the top bar is always active.">
       <div className="space-y-4">
+        <PushNotificationsCard />
         <div className="rounded-xl border border-line bg-surface/50 p-3.5">
           <Toggle
             checked={desktopOn && perm === "granted"}
@@ -615,7 +617,7 @@ function NotificationsSection() {
         </div>
 
         <div className="rounded-xl border border-line bg-surface/50 p-3.5">
-          <Toggle checked={quietOn} onChange={(v) => void toggleQuiet(v)} label={busy === "quiet-enabled" ? "Saving…" : "Quiet hours"} hint="During quiet hours, desktop system notifications are suppressed. In-app notifications still appear in the bell inbox." />
+          <Toggle checked={quietOn} onChange={(v) => void toggleQuiet(v)} label={busy === "quiet-enabled" ? "Saving…" : "Quiet hours"} hint="During quiet hours, desktop system notifications and phone notifications are held back. In-app notifications still appear in the bell inbox." />
           <div className="mt-3 grid grid-cols-2 gap-3 sm:max-w-xs">
             <div>
               <label className="label" htmlFor="quiet-start">Start</label>
@@ -631,6 +633,151 @@ function NotificationsSection() {
         </div>
       </div>
     </SettingsSection>
+  );
+}
+
+/* ── Phone notifications (Web Push) ───────────────────────────────── */
+function errMessage(err: unknown, fallback: string): string {
+  return err instanceof Error && err.message ? err.message : fallback;
+}
+
+function deviceLine(d: PushDevice): string {
+  if (!d.enabled) return "Switched off after delivery problems";
+  if (d.last_success_at) return `Last delivery ${relativeTime(d.last_success_at)}`;
+  return "Ready — no alert delivered yet";
+}
+
+function PushNotificationsCard() {
+  const toast = useToast();
+  const [status, setStatus] = useState<PushStatus | null>(null);
+  const [supported, setSupported] = useState(true);
+  const [standalone, setStandalone] = useState(false);
+  const [ios, setIos] = useState(false);
+  const [localSub, setLocalSub] = useState(false);
+  const [perm, setPerm] = useState<string>("default");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState("");
+
+  const refresh = useCallback(async () => {
+    setSupported(pushSupported());
+    setStandalone(isStandalone());
+    setIos(isIOS());
+    setPerm(notificationPermission());
+    try {
+      setStatus(await fetchPushStatus());
+      setLocalSub(await hasLocalPushSubscription());
+      setLoadError("");
+    } catch (err) {
+      setLoadError(errMessage(err, "Could not load phone notification status."));
+    }
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  const currentId = status?.current_subscription_id ?? null;
+  const currentDevice = currentId === null ? undefined : status?.subscriptions.find((d) => d.id === currentId);
+  const thisDeviceOn = Boolean(currentDevice?.enabled && localSub);
+  const serverOff = status !== null && (!status.enabled || !status.public_key);
+  const hasEnabledDevice = Boolean(status?.subscriptions.some((d) => d.enabled));
+
+  const toggle = async (next: boolean) => {
+    setBusy("toggle");
+    try {
+      const res = next ? await enablePush() : await disablePush();
+      if (res.ok) toast.success(res.message);
+      else toast.error(res.message);
+    } catch (err) {
+      toast.error(errMessage(err, "Could not change phone notifications for this device."));
+    } finally {
+      setBusy(null);
+      await refresh();
+    }
+  };
+
+  const test = async () => {
+    setBusy("test");
+    try {
+      const res = await sendTestPush();
+      if (res.ok) toast.success(res.message);
+      else toast.error(res.message);
+    } catch (err) {
+      toast.error(errMessage(err, "Could not send a test notification."));
+    } finally {
+      setBusy(null);
+      await refresh();
+    }
+  };
+
+  const remove = async (id: number) => {
+    setBusy(`remove-${id}`);
+    try {
+      if (status?.current_subscription_id === id) {
+        const res = await disablePush();
+        if (res.ok) toast.success(res.message);
+        else toast.error(res.message);
+      } else {
+        await removePushDevice(id);
+        toast.success("Device removed.");
+      }
+    } catch (err) {
+      toast.error(errMessage(err, "Could not remove this device."));
+    } finally {
+      setBusy(null);
+      await refresh();
+    }
+  };
+
+  const hint = !supported
+    ? "This browser does not support Web Push. Use a current version of Chrome, Edge, Firefox or Safari (iOS 16.4 or later, from the Home Screen)."
+    : ios && !standalone
+      ? "On iPhone and iPad, phone notifications work only in the installed app: tap Share, choose “Add to Home Screen”, then open Avel from the Home Screen."
+      : "Sends price alerts and paper-order notifications to this device through Web Push, so they arrive while the app is closed. Quiet hours are respected. Each browser or phone has its own switch.";
+
+  return (
+    <div className="rounded-xl border border-line bg-surface/50 p-3.5">
+      <Toggle
+        checked={thisDeviceOn}
+        onChange={(v) => void toggle(v)}
+        label={busy === "toggle" ? "Saving…" : "Phone notifications (Web Push)"}
+        hint={hint}
+      />
+      <p className="mt-2 text-[11px] text-muted">
+        Browser permission: <span className="font-medium text-ink/80">{perm}</span>
+        {status ? ` · ${status.subscription_count} of ${status.max_subscriptions} devices saved` : ""}
+        {serverOff ? " · turned off on this server" : ""}
+      </p>
+      {status?.config_error ? <p className="mt-2 text-[11.5px] leading-snug text-muted">Server key problem: {status.config_error}</p> : null}
+      {loadError ? <p className="mt-2 text-[11.5px] leading-snug text-muted">{loadError}</p> : null}
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <button type="button" className="btn btn-sm" onClick={() => void test()} disabled={busy !== null || !supported || serverOff || !hasEnabledDevice}>
+          {busy === "test" ? "Sending…" : "Send test notification"}
+        </button>
+      </div>
+      {status && status.subscriptions.length > 0 ? (
+        <ul className="mt-3 space-y-1.5">
+          {status.subscriptions.map((d) => (
+            <li key={d.id} className="flex items-start justify-between gap-3 rounded-lg border border-line/70 bg-surface/40 px-2.5 py-2">
+              <div className="min-w-0">
+                <p className="truncate text-[12px] font-medium text-ink">
+                  {d.device_label}
+                  {d.id === status.current_subscription_id ? " (this device)" : ""}
+                </p>
+                <p className="text-[11px] text-muted">{deviceLine(d)}</p>
+                {d.last_error ? <p className="break-words text-[11px] text-muted">{d.last_error}</p> : null}
+              </div>
+              <button type="button" className="btn btn-sm shrink-0" onClick={() => void remove(d.id)} disabled={busy !== null}>
+                {busy === `remove-${d.id}` ? "Removing…" : "Remove"}
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <p className="mt-2 text-[11px] leading-snug text-muted">
+        The server sends each price alert and paper-order notification from its background worker, so no open tab is needed. Tap a notification to open the related page.
+      </p>
+    </div>
   );
 }
 
@@ -1050,7 +1197,7 @@ function ProvidersSection() {
   return (
     <>
       <section id="providers" className="card scroll-mt-24 p-5 sm:p-6">
-        <SectionHeading kicker="Data & models" title="Providers & API keys" description="Bring your own keys for market data and AI models. Keys are encrypted at rest, used only on the server, and never returned to the browser — only a short hint is shown." action={<button type="button" className="btn btn-sm" onClick={refetch} disabled={loading}><RefreshCw size={13} className={loading ? "animate-spin" : ""} /> Refresh</button>} />
+        <SectionHeading kicker="Data & models" title="Providers & API keys" description="Free public sources (ECB reference rates, US Treasury yields, FRED macro data and Yahoo Finance indices and commodities) work without a key. Add your own keys for equities, news and AI models. Keys are encrypted at rest, used only on the server, and never returned to the browser — only a short hint is shown." action={<button type="button" className="btn btn-sm" onClick={refetch} disabled={loading}><RefreshCw size={13} className={loading ? "animate-spin" : ""} /> Refresh</button>} />
 
         {loading && !data ? (
           <LoadingBlock label="Loading providers" />
@@ -1173,7 +1320,8 @@ function ProviderCard({
   }, [row.model, row.monthly_limit_usd]);
 
   const configured = Boolean(row.configured);
-  const sourceLabel = row.source === "user" ? "Your key" : row.source === "environment" ? "Server environment key" : row.source === "public" ? "Public data (no key)" : row.disabled ? "Disabled" : "No key";
+  const keylessPublic = !isAI && row.requires_key === false && row.accepts_key === false;
+  const sourceLabel = row.source === "user" ? "Your key" : row.source === "environment" ? "Server environment key" : row.source === "public" ? (keylessPublic ? "Free public source" : "Public data (no key)") : row.disabled ? "Disabled" : "No key";
   const models = Array.isArray(row.models) ? row.models : [];
   const modelOptions = model && !models.includes(model) ? [model, ...models] : models;
 
@@ -1268,7 +1416,7 @@ function ProviderCard({
           </div>
           {row.capabilities && <p className="mt-1.5 text-[12px] leading-relaxed text-muted">{row.capabilities}</p>}
           <p className="mt-1.5 text-[11.5px] text-muted">
-            {row.key_hint ? <>Saved key: <span className="num text-ink/80">{row.key_hint}</span> (hidden)</> : row.source === "environment" ? "Using a key from the server environment." : row.source === "public" ? "Public endpoint — add your own key only if you need higher rate limits." : "No key saved."}
+            {row.key_hint ? <>Saved key: <span className="num text-ink/80">{row.key_hint}</span> (hidden)</> : row.source === "environment" ? "Using a key from the server environment." : keylessPublic ? "Free public endpoint, no API key needed. Data is delayed and labelled with this source." : row.source === "public" ? "Public endpoint — add your own key only if you need higher rate limits." : "No key saved."}
           </p>
         </div>
         {row.docs_url && (
@@ -1288,24 +1436,28 @@ function ProviderCard({
 
       {/* Key form */}
       <div className="mt-3.5 flex flex-col gap-2 border-t border-line/70 pt-3.5 sm:flex-row sm:items-center">
-        <div className="relative min-w-0 flex-1">
-          <input
-            type={showKey ? "text" : "password"}
-            className="input num pr-16 text-[12.5px]"
-            value={keyDraft}
-            onChange={(e) => setKeyDraft(e.target.value)}
-            placeholder={hasStoredKey ? "Paste a new key to replace the saved one" : row.requires_key ? `Paste your ${row.label} API key` : "Optional API key (higher rate limits)"}
-            autoComplete="off"
-            spellCheck={false}
-            aria-label={`${row.label} API key`}
-            onKeyDown={(e) => { if (e.key === "Enter") void saveKey(); }}
-          />
-          <button type="button" className="absolute right-2 top-1/2 -translate-y-1/2 rounded px-1.5 py-1 text-[10.5px] font-medium text-muted hover:text-ink" onClick={() => setShowKey((v) => !v)} tabIndex={-1}>
-            {showKey ? "Hide" : "Show"}
-          </button>
-        </div>
+        {!keylessPublic && (
+          <div className="relative min-w-0 flex-1">
+            <input
+              type={showKey ? "text" : "password"}
+              className="input num pr-16 text-[12.5px]"
+              value={keyDraft}
+              onChange={(e) => setKeyDraft(e.target.value)}
+              placeholder={hasStoredKey ? "Paste a new key to replace the saved one" : row.requires_key ? `Paste your ${row.label} API key` : "Optional API key (higher rate limits)"}
+              autoComplete="off"
+              spellCheck={false}
+              aria-label={`${row.label} API key`}
+              onKeyDown={(e) => { if (e.key === "Enter") void saveKey(); }}
+            />
+            <button type="button" className="absolute right-2 top-1/2 -translate-y-1/2 rounded px-1.5 py-1 text-[10.5px] font-medium text-muted hover:text-ink" onClick={() => setShowKey((v) => !v)} tabIndex={-1}>
+              {showKey ? "Hide" : "Show"}
+            </button>
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" className="btn btn-primary btn-sm" onClick={() => void saveKey()} disabled={busy !== null || keyDraft.trim().length < 8}>{busy === "save" ? "Saving…" : hasStoredKey ? "Replace key" : "Save key"}</button>
+          {!keylessPublic && (
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => void saveKey()} disabled={busy !== null || keyDraft.trim().length < 8}>{busy === "save" ? "Saving…" : hasStoredKey ? "Replace key" : "Save key"}</button>
+          )}
           <button type="button" className="btn btn-sm" onClick={() => void test()} disabled={busy !== null}>{busy === "test" ? <><Spinner size={12} /> Testing…</> : "Test connection"}</button>
           {hasStoredKey && (
             <button type="button" className="btn btn-ghost btn-sm hover:text-down" onClick={onRequestDelete} disabled={busy !== null} title="Remove saved key" aria-label={`Remove ${row.label} key`}>
@@ -1314,7 +1466,7 @@ function ProviderCard({
           )}
         </div>
       </div>
-      <p className="mt-1.5 text-[10.5px] leading-snug text-muted">Test uses the typed key if present, otherwise the saved or server key. Keys are sent over the server API only — never stored in this page after saving.</p>
+      <p className="mt-1.5 text-[10.5px] leading-snug text-muted">{keylessPublic ? "Test calls the public endpoint from the server. No API key is used." : "Test uses the typed key if present, otherwise the saved or server key. Keys are sent over the server API only — never stored in this page after saving."}</p>
 
       {shownTest && (
         <p className={cn("mt-2.5 flex items-start gap-2 rounded-lg border px-3 py-2 text-[12px] leading-relaxed", shownTest.ok ? "border-up/30 bg-up/[0.06] text-ink" : "border-down/30 bg-down/[0.05] text-ink")}>

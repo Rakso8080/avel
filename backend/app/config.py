@@ -23,6 +23,10 @@ class Settings(BaseSettings):
 
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000,tauri://localhost,http://tauri.localhost"
     allow_demo_data: bool = True
+    # Free keyless public sources (Yahoo Finance, Frankfurter/ECB, US Treasury,
+    # FRED) for indices, commodities, FX, US yields and macro readings. When off,
+    # those instruments fall back to labelled demo data.
+    free_data_sources: bool = True
 
     finnhub_api_key: str | None = None
     fmp_api_key: str | None = None
@@ -44,6 +48,15 @@ class Settings(BaseSettings):
         "arbitrum=https://arb1.arbitrum.io/rpc,optimism=https://mainnet.optimism.io,"
         "polygon=https://polygon-rpc.com"
     )
+
+    # Web Push (phone notifications for the installed app). When the VAPID keys
+    # are empty, one P-256 key pair is generated on first use and kept in the
+    # database. VAPID_PRIVATE_KEY is the base64url DER (PKCS#8) form.
+    web_push_enabled: bool = True
+    vapid_subject: str = "mailto:alerts@avel.local"
+    vapid_public_key: str | None = None
+    vapid_private_key: str | None = None
+    web_push_ttl_seconds: int = 3600
 
     # Operational knobs
     quote_cache_seconds: int = 40

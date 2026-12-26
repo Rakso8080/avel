@@ -88,6 +88,11 @@ All routes require a bearer token and return `data_status {total, demo, live, la
 | GET/POST | `/api/alerts` | List (`{alerts, kinds}`), create `{symbol, kind, threshold, note?}` |
 | PATCH/DELETE | `/api/alerts/{id}` | Update enable/threshold/note, delete |
 | GET | `/api/notifications` | `{notifications[], unread_count}`; `{id}/read`, `read-all`, `DELETE {id}` |
+| GET | `/api/push/status` | Web Push status: `{enabled, public_key, config_error, subscription_count, current_subscription_id, subscriptions[], max_subscriptions}`. Optional header `X-Push-Endpoint-Hash` (SHA-256 hex of the browser endpoint) marks the current device. Endpoints and keys are never returned |
+| POST | `/api/push/subscribe` | Save this browser's PushSubscription: `{endpoint, keys: {p256dh, auth}, device_label?, user_agent?}`. Max 10 devices per user; the same endpoint is updated, not duplicated |
+| POST | `/api/push/unsubscribe` | Remove this browser by `{endpoint}` |
+| DELETE | `/api/push/subscriptions/{id}` | Remove one of your devices |
+| POST | `/api/push/test` | Send a test notification to your enabled devices; returns `{ok, message, sent, failed, removed, skipped, errors}` |
 | GET/POST | `/api/reports` · `/reports/generate` | Kinds: `daily`, `weekly`, `portfolio`, `risk`, `strategy` (ids as needed) |
 | GET/DELETE | `/api/reports/{id}` | Content, export `?format=pdf|csv`, delete |
 
@@ -205,8 +210,8 @@ not_validated`; the execution agent only prepares drafts (`submitted: 0`).
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| GET | `/api/providers` | Market data + AI providers, usage, demo policy, security notes (no secrets) |
-| PUT/DELETE | `/api/providers/{name}/key` · `/{name}/key` | Save/replace (encrypted) / remove key |
+| GET | `/api/providers` | Market data + AI providers, usage, demo policy, security notes (no secrets). Market rows include `accepts_key`; free public sources (`yahoo`, `frankfurter`, `us_treasury`, `fred`) report `requires_key: false` and `accepts_key: false` |
+| PUT/DELETE | `/api/providers/{name}/key` · `/{name}/key` | Save/replace (encrypted) / remove key. Returns 400 for free public sources, which take no key |
 | PUT | `/api/providers/{name}/settings` | AI model / monthly limit and provider options |
 | POST | `/api/providers/{name}/test` | Live connection test using saved or supplied key |
 | GET | `/api/audit-logs` | Recent security-relevant actions |
