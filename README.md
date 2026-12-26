@@ -1,13 +1,17 @@
 # Avel Trading Pannel — Global Market Intelligence
 
+**Live app:** https://baths-bacon-distributed-visitor.trycloudflare.com — enter the secret key, then sign in. This demo link is temporary: it works while the host machine and its tunnel process stay online.
+
 Avel Trading Pannel is a full-stack research and trading workspace: global market data with
 source and freshness labels, a multi-agent AI research engine, professional
 charting, a Market Lounge, playlists, portfolio and risk analytics, a strategy
 lab with backtesting, simulated paper trading, a guarded broker bridge, a trade
 journal, reports and notifications.
 
-Three visual modes share one **Orbit** design system, drawn from the calm, deep-space
-product design of OrbitJournal (planwithorbit.com). **Trading** is the default mode.
+Three visual modes share one **Atelier ("The Meridian Tide")** design language: Morning
+Chalk light mode for Research, Night Tide dark mode for Trading and AI, Fraunces +
+Manrope type and three glass levels (see *Atelier design language* below). **Trading**
+is the default mode.
 
 | Mode | Mood | Where it shines |
 | --- | --- | --- |
