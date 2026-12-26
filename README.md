@@ -1,6 +1,6 @@
 # Avel Trading Pannel — Global Market Intelligence
 
-**Live app:** https://frontend-production-bf0643e8.up.railway.app — enter the secret key, then sign in. It runs on Railway as two services with a disk for the SQLite database (see *Live deployment* below).
+**Live app:** https://frontend-production-bf0643e8.up.railway.app — enter the secret key, then sign in. It runs on Railway as two services with a disk for the SQLite database (see *Live deployment* below). The GitHub Pages address https://rakso8080.github.io/avel/ forwards to the same app.
 
 Avel Trading Pannel is a full-stack research and trading workspace: global market data with
 source and freshness labels, a multi-agent AI research engine, professional
