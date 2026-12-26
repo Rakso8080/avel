@@ -1,0 +1,42 @@
+{
+  "name": "avel-frontend",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "node server.mjs",
+    "build": "next build",
+    "start": "NODE_ENV=production node server.mjs",
+    "build:desktop": "TAURI_BUILD=1 NEXT_PUBLIC_API_BASE=http://127.0.0.1:8000 NEXT_PUBLIC_WS_BASE=ws://127.0.0.1:8000 next build",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@react-three/drei": "^10.7.9",
+    "@react-three/fiber": "^9.8.2",
+    "@react-three/postprocessing": "^3.2.2",
+    "@solana/web3.js": "^1.99.0",
+    "d3-geo": "3.1.1",
+    "framer-motion": "11.15.0",
+    "http-proxy": "1.18.1",
+    "lightweight-charts": "4.2.3",
+    "lucide-react": "0.469.0",
+    "next": "15.1.6",
+    "postprocessing": "^6.39.6",
+    "react": "19.0.0",
+    "react-dom": "19.0.0",
+    "three": "^0.188.0",
+    "topojson-client": "3.1.0",
+    "world-atlas": "2.0.2"
+  },
+  "devDependencies": {
+    "@types/d3-geo": "3.1.0",
+    "@types/node": "22.10.2",
+    "@types/react": "19.0.2",
+    "@types/react-dom": "19.0.2",
+    "@types/three": "^0.180.0",
+    "@types/topojson-client": "3.1.5",
+    "autoprefixer": "10.4.20",
+    "postcss": "8.4.49",
+    "tailwindcss": "3.4.17",
+    "typescript": "5.7.2"
+  }
+}

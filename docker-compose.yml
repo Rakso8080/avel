@@ -1,0 +1,54 @@
+# Avel Trading Pannel — self-hosted stack.
+# Usage: copy .env.example to .env, set a strong SECRET_KEY, then `docker compose up --build`.
+# NOTE: This file has not been executed in the authoring environment (no Docker daemon there).
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: avel
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-avel}
+      POSTGRES_DB: avel
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U avel -d avel"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://avel:${POSTGRES_PASSWORD:-avel}@db:5432/avel
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env (long random string)}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
+      ALLOW_DEMO_DATA: ${ALLOW_DEMO_DATA:-true}
+      # Optional server-side provider keys (users can also save encrypted BYOK keys in Settings):
+      FINNHUB_API_KEY: ${FINNHUB_API_KEY:-}
+      FMP_API_KEY: ${FMP_API_KEY:-}
+      TWELVE_DATA_API_KEY: ${TWELVE_DATA_API_KEY:-}
+      COINGECKO_API_KEY: ${COINGECKO_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    ports:
+      - "8000:8000"
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    environment:
+      BACKEND_URL: http://backend:8000
+      PORT: "3000"
+      HOSTNAME: 0.0.0.0
+    ports:
+      - "3000:3000"
+
+volumes:
+  pgdata:

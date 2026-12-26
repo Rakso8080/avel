@@ -1,0 +1,16 @@
+{
+  "name": "avel-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Avel Trading Pannel desktop shell (Tauri 2) — wraps the Avel Trading Pannel web app and talks to a local or remote API.",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "dev:web": "npm --prefix ../frontend run dev",
+    "build:web": "npm --prefix ../frontend run build:desktop"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.1.0"
+  }
+}
