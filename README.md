@@ -1,6 +1,6 @@
 # Avel Trading Pannel — Global Market Intelligence
 
-**Live app:** https://baths-bacon-distributed-visitor.trycloudflare.com — enter the secret key, then sign in. This demo link is temporary: it works while the host machine and its tunnel process stay online.
+**Live app:** https://frontend-production-bf0643e8.up.railway.app — enter the secret key, then sign in. It runs on Railway as two services with a disk for the SQLite database (see *Live deployment* below).
 
 Avel Trading Pannel is a full-stack research and trading workspace: global market data with
 source and freshness labels, a multi-agent AI research engine, professional
@@ -140,6 +140,14 @@ Open <http://localhost:3000>. Production build: `npm run build && npm start`.
 
 The demo workspace comes with a watchlist, 8 playlists, a portfolio, one paper
 account, 3 strategies, sample journal entries and alerts.
+
+### Live deployment (Railway)
+
+The live app runs on Railway as two services in one project, built from this repository:
+- **`frontend`** — `frontend/Dockerfile`, the public HTTPS address. It serves the app, the PWA files and `/sw.js`, and proxies `/api` and `/ws` to the backend over Railway's private network.
+- **`backend`** — `backend/Dockerfile` with the alert worker. SQLite and the VAPID keys live on the `avel-data` volume at `/app/data`. `backend/entrypoint.py` gives the mounted disk to the non-root `avel` user before uvicorn starts.
+
+Both services follow `main` and deploy on each push. Set `SECRET_KEY`, `ACCESS_KEY`, `DATABASE_URL=sqlite:////app/data/avel.db`, `CORS_ORIGINS`, `VAPID_SUBJECT`, `PORT`, `BACKEND_URL` and `NODE_ENV` in Railway. The database file and `.env` stay out of git. The free trial allows this now; keeping the worker always on after the trial needs the Railway Hobby plan.
 
 ---
 

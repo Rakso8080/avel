@@ -27,6 +27,7 @@ COPY --from=builder --chown=avel:avel /app/.next ./.next
 COPY --from=builder --chown=avel:avel /app/package.json ./package.json
 COPY --from=builder --chown=avel:avel /app/next.config.mjs ./next.config.mjs
 COPY --from=builder --chown=avel:avel /app/server.mjs ./server.mjs
+COPY --from=builder --chown=avel:avel /app/public ./public
 
 USER avel
 EXPOSE 3000

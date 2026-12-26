@@ -789,6 +789,12 @@ connected / not enabled.
   `frontend` (multi-stage Node 20 image serving the production build via
   `server.mjs` with `BACKEND_URL=http://backend:8000`). Not executed in the
   authoring VM.
+- **Railway (live):** one Railway project with `frontend` (root `/frontend`,
+  public HTTPS domain on port 3000; serves PWA files from `public/` and proxies
+  `/api` and `/ws` to `backend.railway.internal:8000`) and `backend` (root
+  `/backend`, volume `avel-data` mounted at `/app/data` for SQLite and VAPID
+  keys, alert worker in-process). Both deploy from `main`. `backend/entrypoint.py`
+  fixes volume ownership and drops root before uvicorn starts.
 - **Desktop:** Tauri 2 shell (`desktop/`) loading the Next.js dev server in
   development or a static export (`TAURI_BUILD=1`) in release, with the API at
   `http://127.0.0.1:8000`. Scaffold only; not compiled in the authoring VM.
