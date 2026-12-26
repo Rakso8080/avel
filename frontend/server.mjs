@@ -42,6 +42,20 @@ server.on("upgrade", (req, socket, head) => {
   }
 });
 
+// Public tunnel and browser clients often drop sockets mid-request. Treat
+// those resets as noise instead of crashing the shared server.
+server.on("clientError", (err, socket) => {
+  const code = err && err.code;
+  if (code === "ECONNRESET" || code === "EPIPE" || code === "ECONNABORTED") return;
+  if (socket && socket.writable) socket.end("HTTP/1.1 400 Bad Request\r\n\r\n");
+});
+process.on("uncaughtException", (err) => {
+  const code = err && err.code;
+  if (code === "ECONNRESET" || code === "EPIPE" || code === "ECONNABORTED") return;
+  console.error("Fatal server error:", err);
+  process.exit(1);
+});
+
 server.listen(port, hostname, () => {
   console.log(`Avel Trading Pannel web ready on http://${hostname}:${port} (backend ${backend}, ${dev ? "dev" : "production"})`);
 });

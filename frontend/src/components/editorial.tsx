@@ -183,8 +183,8 @@ export function MastButton({
   const cls = cn(
     "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full border px-4 py-1.5 text-[12px] font-semibold transition-colors",
     primary
-      ? "border-[#f3f5f9] bg-[#f3f5f9] font-bold text-[#05060c] hover:bg-white"
-      : "border-white/15 bg-white/[0.05] text-[#e6ecfa] hover:border-white/25 hover:bg-white/[0.09]",
+      ? "border-accent bg-accent font-bold text-canvas hover:brightness-105"
+      : "border-line bg-surface/60 text-ink hover:border-accent/45 hover:bg-surface-2/70",
     className
   );
   if (href) {

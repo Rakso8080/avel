@@ -25,8 +25,9 @@ import {
 } from "@/lib/environment";
 import { LiquidGlassEngine } from "@/lib/environmentEngine";
 import { PaneTracker } from "@/lib/environmentPanes";
+import { ArtScene } from "@/components/art/ArtScene";
 
-export type EngineMode = "pending" | "webgl" | "css";
+export type EngineMode = "pending" | "webgl" | "css" | "art";
 
 interface WallpaperResponse {
   image: string;
@@ -170,6 +171,7 @@ export function EnvironmentProvider({ children }: { children: React.ReactNode })
 
   const person = useMemo(() => normalizePersonalization(prefs.personalization), [prefs.personalization]);
   const theme: "light" | "dark" = themeOf(prefs.mode);
+  const isArt = env.config.background.type === "art";
   const anim = person.animation;
   const motion = prefs.reduced_motion || prefersReduced || anim === "off" ? 0 : anim === "subtle" ? 0.5 : 1;
   const motionRef = useRef(motion);
@@ -293,10 +295,23 @@ export function EnvironmentProvider({ children }: { children: React.ReactNode })
   /* ── Engine lifecycle ── */
 
   useEffect(() => {
-    const canvas = canvasRef.current;
-    const tracker = trackerRef.current;
-    if (!canvas || !tracker) return;
     const root = document.documentElement;
+    const tracker = trackerRef.current;
+    if (isArt) {
+      // Painted art scene: no WebGL renderer runs. The art layer is a static <picture>.
+      tracker?.stop();
+      tracker?.clearPaneClasses();
+      setEngineMode("art");
+      root.dataset.lgEngine = "art";
+      applyEnvironmentDom(envRef.current.config, themeRef.current);
+      return () => {
+        tracker?.stop();
+        tracker?.clearPaneClasses();
+        if (document.documentElement.dataset.lgEngine === "art") clearEnvironmentDom();
+      };
+    }
+    const canvas = canvasRef.current;
+    if (!canvas || !tracker) return;
     let engine: LiquidGlassEngine | null = null;
     const onLost = () => {
       setEngineMode("css");
@@ -361,7 +376,7 @@ export function EnvironmentProvider({ children }: { children: React.ReactNode })
       if (engineRef.current === engine) engineRef.current = null;
       clearEnvironmentDom();
     };
-  }, []);
+  }, [isArt]);
 
   // Pointer light: one listener drives CSS sheen and the shader rim light.
   useEffect(() => {
@@ -428,7 +443,7 @@ export function EnvironmentProvider({ children }: { children: React.ReactNode })
     const envIsLight = cfg.background.type === "animated" || cfg.background.type === "scene" ? false : isLightPreset(cfg.preset);
     if ((activeTheme === "light") === envIsLight) return;
     // The user switched light/dark from the top bar or Settings: move to a matching full environment.
-    const target: EnvironmentPresetId = activeTheme === "light" ? "arctic" : prefs.mode === "ai" ? "midnight" : "obsidian";
+    const target: EnvironmentPresetId = activeTheme === "light" ? "tide_light" : "tide_night";
     const preset = environmentPreset(target);
     const next: EnvironmentState = { config: normalizeConfig(preset.config), saved: envRef.current.saved };
     pushLocal(next, true);
@@ -449,6 +464,7 @@ export function EnvironmentProvider({ children }: { children: React.ReactNode })
       // Animated light fields and cinematic scenes are dark worlds. If the user is
       // in a light environment, move to dark glass so text stays readable.
       let forceDark = false;
+      let forceMode: ModeId | null = null;
       if ((nextConfig.background.type === "animated" || nextConfig.background.type === "scene") && themeRef.current === "light") {
         forceDark = true;
         const tint = hexToRgb(nextConfig.glass.tint);
@@ -459,16 +475,42 @@ export function EnvironmentProvider({ children }: { children: React.ReactNode })
           nextConfig = { ...nextConfig, glass: base.glass, appearance: base.appearance };
         }
       }
+      // Painted scenes carry their own light: Tide Light lives in the light theme,
+      // Tide Night in the dark theme. Switching artwork follows the painting.
+      if (nextConfig.background.type === "art") {
+        const prevBg = prev.config.background;
+        const prevArt = prevBg.type === "art" ? prevBg.art.artwork : null;
+        const art = nextConfig.background.art.artwork;
+        if (prevArt !== art) {
+          const wantLight = art === "tide_light";
+          const wantMode: ModeId = wantLight ? "research" : "trading";
+          nextConfig = {
+            ...nextConfig,
+            background: {
+              ...nextConfig.background,
+              color: wantLight ? "#F2EDE3" : "#050B14",
+              art: { artwork: art },
+              adjust: { ...nextConfig.background.adjust, vignette: wantLight ? 0.12 : 0.34, grain: 0.025 },
+            },
+          };
+          if (wantLight !== (themeRef.current === "light")) {
+            forceMode = wantMode;
+            const base = normalizeConfig(environmentPreset(wantLight ? "tide_light" : "tide_night").config);
+            nextConfig = { ...nextConfig, glass: base.glass, appearance: base.appearance };
+          }
+        }
+      }
       const next: EnvironmentState = { config: nextConfig, saved: prev.saved };
       pushLocal(next, true);
       persist(next);
-      if (forceDark) {
+      if (forceDark || forceMode) {
         if (saveTimer.current) {
           clearTimeout(saveTimer.current);
           saveTimer.current = null;
         }
-        modeSyncedRef.current = "dark";
-        updatePrefsSafe({ environment: next, mode: "trading", personalization: { ...personRef.current } });
+        const mode: ModeId = forceMode || "trading";
+        modeSyncedRef.current = mode === "research" ? "light" : "dark";
+        updatePrefsSafe({ environment: next, mode, personalization: { ...personRef.current, ...(forceMode ? { accent: null } : {}) } });
       }
     },
     [persist, pushLocal, updatePrefsSafe],
@@ -572,7 +614,7 @@ export function EnvironmentProvider({ children }: { children: React.ReactNode })
         // Match the glass family to the wallpaper brightness so text stays readable.
         const wanted: "light" | "dark" | null = luma < 0.36 ? "dark" : luma > 0.66 ? "light" : null;
         if (wanted && wanted !== curTheme) {
-          const base = normalizeConfig(environmentPreset(wanted === "dark" ? "obsidian" : "arctic").config);
+          const base = normalizeConfig(environmentPreset(wanted === "dark" ? "tide_night" : "tide_light").config);
           const nextConfig: EnvironmentConfig = {
             ...cur.config,
             preset: "custom",
@@ -622,7 +664,7 @@ export function EnvironmentProvider({ children }: { children: React.ReactNode })
       setWallpaper(null);
       if (envRef.current.config.background.type === "image") {
         const light = themeRef.current === "light";
-        const g = environmentPreset(light ? "arctic" : "obsidian").config.background.gradient;
+        const g = environmentPreset(light ? "tide_light" : "tide_night").config.background.gradient;
         updateConfig((c) => ({
           ...c,
           background: {
@@ -771,6 +813,7 @@ export function EnvironmentProvider({ children }: { children: React.ReactNode })
 
   return (
     <EnvContext.Provider value={value}>
+      {isArt && <ArtScene artwork={bg.art.artwork} />}
       <canvas ref={canvasRef} className="lg-stage" aria-hidden="true" />
       {engineMode === "css" && (
         <div className="lg-bg-css" aria-hidden="true" data-env-type={bg.type}>

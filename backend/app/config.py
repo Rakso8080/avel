@@ -14,6 +14,9 @@ class Settings(BaseSettings):
     app_name: str = "Avel Trading Pannel API"
     env: str = "development"
     secret_key: str = "avel-dev-secret-change-me-in-production-0001"
+    # Shared secret-key gate in front of the sign-in form. Set ACCESS_KEY in
+    # backend/.env or the environment. Empty disables the gate.
+    access_key: str = ""
 
     database_url: str = f"sqlite:///{DATA_DIR / 'avel.db'}"
     redis_url: str | None = None

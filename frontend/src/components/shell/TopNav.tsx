@@ -14,14 +14,18 @@ import {
   Bell,
   BookOpen,
   Brain,
+  CandlestickChart,
   ChevronDown,
+  Ellipsis,
   Headphones,
+  House,
   LogOut,
   Menu,
   Minimize2,
   Palette,
   Search,
   Settings,
+  Sparkles,
   TerminalSquare,
   User as UserIcon,
   Wifi,
@@ -517,8 +521,8 @@ export function TopNav({
 
   return (
     <>
-      <header className="app-nav fixed inset-x-0 top-0 z-40" onMouseLeave={scheduleClose}>
-        <div className="mx-auto flex h-[60px] w-full max-w-[1400px] items-center gap-2 px-4 md:px-6">
+      <header className="app-nav fixed inset-x-0 top-0 z-40 px-3 pt-3 md:px-5" onMouseLeave={scheduleClose}>
+        <div className="nav-shell mx-auto flex w-full max-w-[1440px] items-center gap-1.5 md:gap-2">
           {/* Mobile/tablet menu */}
           <button
             type="button"
@@ -530,7 +534,7 @@ export function TopNav({
             <Menu size={18} />
           </button>
 
-          <Link href="/" className="flex shrink-0 items-center gap-2.5" aria-label="Avel Trading Pannel home" onClick={closeAll}>
+          <Link href="/" className="nav-pill lg-surface lg-refract flex shrink-0 items-center gap-2.5 rounded-full px-3.5 py-2" data-glass="clear" aria-label="Avel Trading Pannel home" onClick={closeAll}>
             <AvelMark size={25} />
             <span className="flex flex-col justify-center leading-none">
               <span className="font-display text-[13px] font-bold tracking-[0.1em] text-ink">AVEL</span>
@@ -539,7 +543,7 @@ export function TopNav({
           </Link>
 
           {/* Primary categories */}
-          <div ref={navRef} className="ml-2 hidden items-center gap-0.5 lg:flex xl:ml-5 xl:gap-1" role="menubar" aria-label="Main navigation">
+          <div ref={navRef} className="nav-pill nav-main lg-surface ml-1 hidden items-center gap-0.5 rounded-full lg:flex xl:gap-1" role="menubar" aria-label="Main navigation" data-glass="clear">
             {NAV.map((cat) => {
               const active = openId === cat.id;
               const current = openId ? active : currentCategory === cat.id;
@@ -561,10 +565,17 @@ export function TopNav({
                   onMouseEnter={() => hoverOpen(cat.id)}
                   onMouseLeave={hoverCancelOpen}
                   className={cn(
-                    "nav-link flex items-center gap-1 rounded-full px-3 py-1.5 text-[13px] font-semibold xl:px-3.5",
-                    current ? "bg-surface-2 text-ink" : "text-muted hover:bg-surface-2/60 hover:text-ink"
+                    "nav-link relative flex min-h-[40px] items-center gap-1 rounded-full px-3.5 py-1.5 text-[14px] font-semibold",
+                    current ? "text-ink" : "text-muted hover:bg-surface-2/50 hover:text-ink"
                   )}
                 >
+                  {current && (
+                    <motion.span
+                      layoutId="nav-active-pill"
+                      className="nav-active-indicator"
+                      transition={{ type: "spring", stiffness: 520, damping: 38, mass: 0.6 }}
+                    />
+                  )}
                   {cat.label}
                   <ChevronDown size={12} className={cn("text-muted transition-transform duration-200", active && "rotate-180")} />
                 </button>
@@ -572,7 +583,7 @@ export function TopNav({
             })}
           </div>
 
-          <div className="ml-auto flex items-center gap-0.5 sm:gap-1">
+          <div className="nav-pill nav-actions lg-surface ml-auto flex items-center gap-0.5 rounded-full p-1 sm:gap-1" data-glass="clear">
             {/* Realtime */}
             <span className="mr-0.5 hidden items-center md:flex" title={realtimeTitle}>
               {status === "online" ? (
@@ -757,7 +768,7 @@ export function TopNav({
       {activeCategory && (
         <div
           ref={panelRef}
-          className="fixed inset-x-0 top-[60px] z-40 hidden px-4 pt-1.5 lg:block xl:px-6"
+          className="fixed inset-x-0 top-[76px] z-40 hidden px-4 pt-1.5 lg:block xl:px-6"
           onMouseEnter={cancelClose}
           onMouseLeave={scheduleClose}
         >
@@ -939,7 +950,38 @@ export function TopNav({
           </div>
         </div>
       )}
+
+      {/* Mobile bottom dock: 44px targets, safe-area aware, Clear glass. */}
+      <MobileDock pathname={pathname || ""} onMore={() => setDrawerOpen(true)} />
     </>
+  );
+}
+
+const DOCK_LINKS = [
+  { href: "/", label: "Home", icon: House, match: (p: string) => p === "/" },
+  { href: "/markets", label: "Markets", icon: CandlestickChart, match: (p: string) => p.startsWith("/markets") || p.startsWith("/terminal") || p.startsWith("/trade") || p.startsWith("/watchlists") },
+  { href: "/research", label: "Research", icon: BookOpen, match: (p: string) => p.startsWith("/research") || p.startsWith("/reports") || p.startsWith("/news") || p.startsWith("/journal") },
+  { href: "/intelligence", label: "AI", icon: Sparkles, match: (p: string) => p.startsWith("/intelligence") || p.startsWith("/visualizations") || p.startsWith("/agents") },
+];
+
+function MobileDock({ pathname, onMore }: { pathname: string; onMore: () => void }) {
+  return (
+    <nav className="mobile-dock lg-surface" data-glass="clear" aria-label="Quick navigation">
+      {DOCK_LINKS.map((d) => {
+        const Icon = d.icon;
+        const active = d.match(pathname);
+        return (
+          <Link key={d.href} href={d.href} data-active={active ? "true" : "false"} aria-current={active ? "page" : undefined}>
+            <Icon size={19} aria-hidden="true" />
+            <span>{d.label}</span>
+          </Link>
+        );
+      })}
+      <button type="button" onClick={onMore} aria-label="Open full navigation menu">
+        <Ellipsis size={19} aria-hidden="true" />
+        <span>More</span>
+      </button>
+    </nav>
   );
 }
 

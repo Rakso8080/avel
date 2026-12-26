@@ -3,16 +3,19 @@ from __future__ import annotations
 
 import base64
 import binascii
+import hashlib
+import hmac
 import json
 import re
 import time
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from ..config import get_settings
 from ..deps import CurrentUser, DbSession, audit
 from ..models import User, UserWallpaper
 from ..seed import default_preferences, ensure_demo_user, provision_user
@@ -22,6 +25,60 @@ router = APIRouter(prefix="/api", tags=["auth"])
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 _attempts: dict[str, list[float]] = {}
+
+ACCESS_COOKIE = "avel_gate"
+ACCESS_COOKIE_MAX_AGE = 60 * 60 * 24 * 30  # 30 days
+
+
+def _access_token() -> str:
+    """Signed cookie value derived from the server secret and the access key."""
+    settings = get_settings()
+    message = f"avel-access-v1|{settings.access_key}".encode("utf-8")
+    return hmac.new(settings.secret_key.encode("utf-8"), message, hashlib.sha256).hexdigest()
+
+
+def _gate_unlocked(request: Request) -> bool:
+    settings = get_settings()
+    if not settings.access_key:
+        return True
+    cookie = request.cookies.get(ACCESS_COOKIE) or ""
+    return bool(cookie) and hmac.compare_digest(cookie, _access_token())
+
+
+def require_access(request: Request) -> None:
+    """Reject login, demo and register calls until the secret key is entered."""
+    if not _gate_unlocked(request):
+        raise HTTPException(status_code=403, detail="Enter the secret key before you sign in.")
+
+
+class AccessKeyRequest(BaseModel):
+    key: str
+
+
+@router.get("/access/status")
+def access_status(request: Request) -> dict[str, Any]:
+    return {"required": bool(get_settings().access_key), "unlocked": _gate_unlocked(request)}
+
+
+@router.post("/access/verify")
+def access_verify(payload: AccessKeyRequest, request: Request, response: Response) -> dict[str, Any]:
+    _rate_limit("access", request, limit=20)
+    settings = get_settings()
+    if not settings.access_key:
+        return {"ok": True, "required": False}
+    supplied = (payload.key or "").strip()
+    if not hmac.compare_digest(supplied.encode("utf-8"), settings.access_key.encode("utf-8")):
+        raise HTTPException(status_code=401, detail="That secret key is not correct.")
+    response.set_cookie(
+        ACCESS_COOKIE,
+        _access_token(),
+        max_age=ACCESS_COOKIE_MAX_AGE,
+        httponly=True,
+        samesite="lax",
+        path="/",
+        secure=request.url.scheme == "https",
+    )
+    return {"ok": True, "required": True}
 
 
 def _rate_limit(scope: str, request: Request, limit: int = 30, window: int = 300) -> None:
@@ -67,7 +124,7 @@ class DeleteAccountRequest(BaseModel):
 
 
 @router.post("/auth/register", status_code=201)
-def register(payload: RegisterRequest, request: Request, db: DbSession) -> dict[str, Any]:
+def register(payload: RegisterRequest, request: Request, db: DbSession, _gate: None = Depends(require_access)) -> dict[str, Any]:
     _rate_limit("register", request, limit=15)
     name = payload.name.strip()
     email = payload.email.strip().lower()
@@ -93,7 +150,7 @@ def register(payload: RegisterRequest, request: Request, db: DbSession) -> dict[
 
 
 @router.post("/auth/login")
-def login(payload: LoginRequest, request: Request, db: DbSession) -> dict[str, Any]:
+def login(payload: LoginRequest, request: Request, db: DbSession, _gate: None = Depends(require_access)) -> dict[str, Any]:
     _rate_limit("login", request, limit=25)
     email = payload.email.strip().lower()
     user = db.query(User).filter(User.email == email).first()
@@ -104,7 +161,7 @@ def login(payload: LoginRequest, request: Request, db: DbSession) -> dict[str, A
 
 
 @router.post("/auth/demo")
-def demo_login(request: Request, db: DbSession) -> dict[str, Any]:
+def demo_login(request: Request, db: DbSession, _gate: None = Depends(require_access)) -> dict[str, Any]:
     _rate_limit("demo", request, limit=60)
     user = ensure_demo_user(db)
     return {"token": create_access_token(user.id), "user": public_user(user), "preferences": user.preferences or {}, "demo": True}

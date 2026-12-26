@@ -38,6 +38,8 @@ import {
   rgbToHex,
   type AppearanceConfig,
   type BackgroundConfig,
+  ARTWORKS,
+  type ArtworkId,
   type BackgroundType,
   type EnvironmentConfig,
   type GlassConfig,
@@ -59,6 +61,7 @@ const TABS = [
 type TabId = (typeof TABS)[number]["id"];
 
 const BG_TYPES: Array<{ id: BackgroundType; label: string; hint: string }> = [
+  { id: "art", label: "Painted scene", hint: "Impasto tide artwork" },
   { id: "solid", label: "Solid", hint: "One calm colour" },
   { id: "gradient", label: "Gradient", hint: "Linear or radial blend" },
   { id: "image", label: "Image", hint: "Upload your own wallpaper" },
@@ -67,6 +70,7 @@ const BG_TYPES: Array<{ id: BackgroundType; label: string; hint: string }> = [
 ];
 
 const BG_TYPE_LABEL: Record<BackgroundType, string> = {
+  art: "Painted scene",
   solid: "Solid",
   gradient: "Gradient",
   image: "Wallpaper",
@@ -248,7 +252,10 @@ export function EnvironmentStudio() {
 
   const setBg = (patch: Partial<BackgroundConfig>) => updateConfig((c) => ({ ...c, background: { ...c.background, ...patch } }));
   const chooseBgType = (type: BackgroundType) => {
-    if (type === "animated") {
+    if (type === "art") {
+      const artwork: ArtworkId = bg.type === "art" ? bg.art.artwork : "tide_night";
+      setBg({ type, art: { artwork } });
+    } else if (type === "animated") {
       setBg({ type, color: bg.type === "animated" ? bg.color : "#04061a" });
     } else if (type === "scene") {
       const baseColor = SCENE_OPTIONS.find((s) => s.id === bg.scene.kind)?.color || "#04060c";
@@ -265,6 +272,8 @@ export function EnvironmentStudio() {
     updateConfig((c) => ({ ...c, background: { ...c.background, animated: { ...c.background.animated, ...patch } } }));
   const setScene = (patch: Partial<BackgroundConfig["scene"]>) =>
     updateConfig((c) => ({ ...c, background: { ...c.background, scene: { ...c.background.scene, ...patch } } }));
+  const setArt = (artwork: ArtworkId) =>
+    updateConfig((c) => ({ ...c, background: { ...c.background, type: "art", art: { artwork } } }));
   const setAdjust = (patch: Partial<BackgroundConfig["adjust"]>) =>
     updateConfig((c) => ({ ...c, background: { ...c.background, adjust: { ...c.background.adjust, ...patch } } }));
   const setGlass = (patch: Partial<GlassConfig>) => updateConfig((c) => ({ ...c, glass: { ...c.glass, ...patch } }));
@@ -274,6 +283,16 @@ export function EnvironmentStudio() {
 
   const previewStyle = useMemo<React.CSSProperties>(() => {
     const adj = bg.adjust;
+    if (bg.type === "art") {
+      const base = bg.art.artwork === "tide_light" ? "/art/tide-light-800.webp" : "/art/tide-night-800.webp";
+      return {
+        backgroundColor: bg.color,
+        backgroundImage: `linear-gradient(90deg, ${rgba(bg.color, 0.74)}, ${rgba(bg.color, 0.18)}), url(${base})`,
+        backgroundSize: "cover",
+        backgroundPosition: "72% 50%",
+        backgroundRepeat: "no-repeat",
+      };
+    }
     if (bg.type === "image" && wallpaper) {
       const im = bg.image;
       return {
@@ -359,7 +378,9 @@ export function EnvironmentStudio() {
       ? `Shader glass active · WebGL2${lowQuality ? " · lite quality" : ""}`
       : engineMode === "css"
         ? "CSS glass fallback · WebGL2 unavailable"
-        : "Starting renderer…";
+        : engineMode === "art"
+          ? "Painted scene active · art image with CSS glass"
+          : "Starting renderer…";
 
   return (
     <div className="space-y-5">
@@ -379,7 +400,13 @@ export function EnvironmentStudio() {
           <span
             className={cn(
               "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-medium",
-              engineMode === "webgl" ? "border-up/40 bg-up/10 text-up" : engineMode === "css" ? "border-warn/40 bg-warn/10 text-warn" : "border-line text-muted",
+              engineMode === "webgl" && lowQuality
+                ? "border-up/40 bg-up/10 text-up"
+                : engineMode === "webgl" || engineMode === "art"
+                  ? "border-up/40 bg-up/10 text-up"
+                  : engineMode === "css"
+                    ? "border-warn/40 bg-warn/10 text-warn"
+                    : "border-line text-muted",
             )}
             title="Which glass renderer this browser uses"
           >
@@ -461,7 +488,7 @@ export function EnvironmentStudio() {
                 title="Background type"
                 hint="Pick the kind of environment behind your workspace. The renderer crossfades every change."
               >
-                <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-5">
+                <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-6">
                   {BG_TYPES.map((t) => (
                     <button
                       key={t.id}
@@ -479,6 +506,35 @@ export function EnvironmentStudio() {
                   ))}
                 </div>
               </PanelCard>
+
+              {bg.type === "art" && (
+                <PanelCard icon={<ImageIcon size={15} className="text-accent" />} title="Painted scene" hint="The Meridian Tide — a brass armillary sphere in impasto paint. The art is a static image, so it costs no GPU work.">
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {ARTWORKS.map((a) => (
+                      <button
+                        key={a.id}
+                        type="button"
+                        onClick={() => setArt(a.id)}
+                        data-active={bg.art.artwork === a.id}
+                        className={cn(
+                          "flex items-center gap-3 rounded-2xl border p-3 text-left transition-colors",
+                          bg.art.artwork === a.id ? "border-accent/60 bg-accent/[0.08]" : "border-line/70 hover:border-accent/35 hover:bg-surface-2/40",
+                        )}
+                      >
+                        <span
+                          className="h-14 w-20 shrink-0 overflow-hidden rounded-xl border border-line/60 bg-cover"
+                          style={{ backgroundImage: `url(/art/tide-${a.id === "tide_light" ? "light" : "night"}-800.webp)`, backgroundPosition: "72% 50%" }}
+                          aria-hidden="true"
+                        />
+                        <span className="min-w-0">
+                          <span className="block text-[13px] font-semibold text-ink">{a.name}</span>
+                          <span className="mt-0.5 block text-[12px] leading-snug text-muted">{a.blurb}</span>
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </PanelCard>
+              )}
 
               {bg.type === "solid" && (
                 <PanelCard icon={<Layers size={15} className="text-accent" />} title="Solid colour" hint="A single calm colour. Glass reflections still respond to your pointer.">
@@ -777,6 +833,7 @@ export function EnvironmentStudio() {
                 </PanelCard>
               )}
 
+              {bg.type !== "art" && (
               <PanelCard icon={<Layers size={15} className="text-accent" />} title="Background adjustments" hint="Global finishing controls applied after the background is drawn.">
                 <div className="grid gap-4 md:grid-cols-2">
                   <RangeControl label="Brightness" value={bg.adjust.brightness} min={0.3} max={1.8} step={0.02} onChange={(v) => setAdjust({ brightness: v })} format={x2} />
@@ -787,6 +844,7 @@ export function EnvironmentStudio() {
                   <RangeControl label="Grain" value={bg.adjust.grain} min={0} max={0.4} step={0.01} onChange={(v) => setAdjust({ grain: v })} format={pct} />
                 </div>
               </PanelCard>
+              )}
             </>
           )}
 

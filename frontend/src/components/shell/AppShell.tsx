@@ -44,6 +44,7 @@ import { useNotificationFeed } from "@/components/shell/NotificationsPanel";
 import { FocusPlayer } from "@/components/shell/FocusPlayer";
 import { QuickNoteModal, type QuickNoteRequest } from "@/components/shell/QuickNoteModal";
 import { AvelMark } from "@/components/ui";
+import { RefractionDefs } from "@/components/art/RefractionDefs";
 
 const FOCUS_KEY = "avel.focus";
 
@@ -139,6 +140,7 @@ function Shell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-screen w-full flex-col" data-focus={focus ? "true" : undefined}>
+      <RefractionDefs />
       {!focus && <ScrollProgress />}
       {!focus && (
         <TopNav
@@ -151,12 +153,12 @@ function Shell({ children }: { children: React.ReactNode }) {
       )}
       {focus && <FocusBar onExit={exitFocus} />}
 
-      <div className={cn("flex min-w-0 flex-1 flex-col", focus ? "" : "pt-[60px]")}>
+      <div className={cn("flex min-w-0 flex-1 flex-col", focus ? "" : "pt-[72px] lg:pt-[86px]")}>
         <main className={cn("mx-auto w-full max-w-[1400px] flex-1 px-4 pb-28 md:px-8", focus ? "pt-20" : "pt-6 md:pt-8")}>
           <div key={pathname} className="page-enter">{children}</div>
         </main>
         {!focus && (
-          <footer className="mx-auto w-full max-w-[1400px] px-4 pb-8 text-[11px] leading-relaxed text-muted md:px-8">
+          <footer className="site-footer mx-auto w-full max-w-[1400px] px-4 pb-8 text-[11px] leading-relaxed text-muted md:px-8">
             Avel Trading Pannel is a research and simulation workspace. Data may be delayed, simulated demo data is always labelled, and nothing here is investment advice. Confirm prices with your broker before you trade.
           </footer>
         )}

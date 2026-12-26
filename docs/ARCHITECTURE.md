@@ -272,6 +272,16 @@ created on startup (`init_db`); Alembic migrations are a recommended next step.
   broker secrets.
 - Provider context (`provider_context.py`) merges per-user decrypted keys with
   server keys and respects server-wide/provider-level disable switches.
+- **Secret-key gate:** `ACCESS_KEY` (set in `backend/.env` or the
+  environment; empty disables) guards the login page. `GET /api/access/status` and
+  `POST /api/access/verify` live in `routers/auth.py`; a correct key sets an
+  HttpOnly, SameSite=Lax `avel_gate` cookie (30 days) whose value is an
+  HMAC-SHA256 of the access key with `SECRET_KEY`. `require_access` is a
+  dependency on `/api/auth/login`, `/api/auth/register` and `/api/auth/demo`,
+  so those endpoints return 403 until the gate is unlocked. The login page
+  (`app/login/page.tsx`) shows the secret-key step before the sign-in form on
+  any browser without a valid cookie. `tests/conftest.py` sets `ACCESS_KEY=""`
+  so the existing API tests can sign in directly.
 - Auth endpoints have an in-process rate limit; sensitive actions write
   `AuditLog` rows (key saves/deletes/tests, broker connects/permissions/orders).
 
@@ -295,33 +305,49 @@ created on startup (`init_db`); Alembic migrations are a recommended next step.
 
 ### 3.2 Design system
 
-`globals.css` defines one token set with three `[data-mode]` light levels:
-`--canvas`, `--surface`, `--surface-2`, `--ink`, `--muted`, `--line`,
-`--accent`, `--accent-2`, `--up`, `--down`, `--warn`, `--info`, plus the
-compatibility aliases `--blue`, `--violet`, `--pink`, `--lime`. The default
-mode is **Trading** ("Aura" deep space: canvas `4 5 11`, surface `10 13 23`,
-periwinkle accent `142 169 255`, warm amber accent-2, teal-green `--up` and
-rose `--down`); **AI** is the same deep space with a violet accent (`150 140
-255`); **Research** is the light "paper" look (cool mist `238 241 246`, ink
-`18 22 36`, indigo accent `52 86 209`). Tailwind maps these to semantic colour
-names (`bg-surface`, `text-ink`, `border-line`, `text-up`, …) so every page
-automatically works in all three modes. Dark modes use a fixed sparse
-star-field and soft nebula backdrop; Research uses a quiet cool wash. Controls
-are pills, display type is Unbounded, interface and numbers are Manrope with
-tabular numerals, and the UI adds `.metric-xl`, `.page-enter` and a fixed
-`.scroll-progress` rail (all guarded by `prefers-reduced-motion`). Shared
+**Atelier ("The Meridian Tide")** is the design language. `globals.css`
+defines one token set with three `[data-mode]` levels: `--canvas`,
+`--surface`, `--surface-2`, `--ink`, `--muted`, `--line`, `--accent`,
+`--accent-2`, `--on-accent`, `--up`, `--down`, `--warn`, `--info`, plus glass
+tint/rim/shadow tokens (`--glass-*`, `--blur-clear` 12px, `--blur-regular`
+20px), radii, motion and type-scale variables (`--text-display`,
+`--text-lead`, `--text-body`). **Research** (light, "Morning Chalk") uses
+canvas `242 237 227`, ink `22 35 45`, muted `81 96 107`, Iris accent
+`52 80 214`; **Trading** and **AI** (dark, "Night Tide") share canvas
+`5 11 20`, ink `236 243 246`, muted `159 180 194`, Iris accent `140 158 255`.
+Tailwind maps the tokens to semantic names (`bg-surface`, `text-ink`,
+`border-line`, `text-up`, …) so every page works in all three modes. Two type
+families only: **Fraunces** for display (registered as `--font-unbounded` so
+the existing `font-display` Tailwind alias keeps working) and **Manrope** for
+interface and numbers; body text is 16px/1.6. `app/atelier.css`, imported
+after `globals.css`, implements the painted art layer (`.art-scene`), three
+glass levels (`.lg-surface[data-glass=clear|regular|solid]`, plus legacy
+`.glass`/`.glass-strong`/`.glass-subtle`), the floating pill navigation and
+mobile dock, the Solid `.card`, buttons/inputs/chips, studio controls, an
+editorial sweep (`.ed-masthead` becomes a theme-aware Regular glass panel) and
+the **type floor** — unlayered escaped Tailwind selectors that raise legacy
+`text-[9px]`…`text-[13.5px]` utilities to 12/13/14px while new surfaces use
+the fluid tokens. Controls are pills with 44px targets on touch, display type
+is Fraunces, interface Manrope with tabular numerals, and the UI keeps
+`.metric-xl`, `.page-enter` and `.scroll-progress` (motion guarded). Shared
 components (`components/ui.tsx`, `components/charts.tsx`) provide page headers,
-cards, badges (including `DataBadge` for demo/delayed/live labels), modal, tabs,
-segmented controls, toggles, empty/error/loading states, sparkline, interactive
-SVG line chart, donut and correlation colours.
+cards, badges (including `DataBadge`), modal, tabs, segmented controls,
+toggles, empty/error/loading states, sparkline, interactive SVG line chart,
+donut and correlation colours.
 
 `components/editorial.tsx` adds the editorial portal layer used by Markets,
 Research, AI Brain, Overview, News, Calendar and the Lounge header: `Masthead`
 (dark cinematic band with real sparkline backdrop), `MastButton`, `TickerStrip`,
 `CategoryTabs`, `SectionHead`, `SectionLink`, `EditorialCard`, `AreaSpark` and
-`Delta`. Its companion CSS in `globals.css` defines `.ed-masthead`, `.ed-title`,
+`Delta`. Its base CSS lives in `globals.css` (`.ed-masthead`, `.ed-title`,
 `.ed-section`, `.ed-headline`, `.ed-table`, `.ed-tab`, `.ticker-rail`,
-`.mega-panel`, `.drawer-panel`, `.app-nav` and `.cosmic-stage`.
+`.mega-panel`, `.drawer-panel`, `.app-nav`, `.cosmic-stage`); `atelier.css`
+overrides the masthead, tabs, table, ticker and nav rules and retints
+masthead children (`MastButton` now uses theme tokens) so they stay readable
+on the light glass panel. `components/shell/TopNav.tsx` renders the pill
+groups and the `< 1024px` bottom dock; `components/art/ArtScene.tsx` serves
+the painted environment with `<picture>`; `components/art/RefractionDefs.tsx`
+provides the optional Chromium-only SVG displacement filter.
 
 ### 3.2.1 World Monitor, Screen Intelligence and Connections
 
@@ -616,17 +642,35 @@ connected / not enabled.
 
 ### 3.6 Liquid Glass environment system
 
-- **Files:** `lib/environment.ts` (types, 7 glass materials, 8 environment
-  presets, palette, animated, scene, gradient and solid option tables,
-  normalisers, `glassCssVars` and `applyEnvironmentDom`), `lib/environmentEngine.ts`
-  (`LiquidGlassEngine`, one WebGL2 context), `lib/environmentPanes.ts`
-  (`PaneTracker`), `lib/environmentProvider.tsx` (`EnvironmentProvider` and
-  `useEnvironment`), `components/environment/EnvironmentStudio.tsx` and
-  `app/(app)/appearance/page.tsx`. `AppShell` mounts the provider inside
-  `AuthProvider`; `layout.tsx` bootstraps a matching background colour or
-  gradient from the local cache before first paint.
-- **Rendering pipeline (WebGL2; no Three.js, WebGPU or SVG filters):** one
-  fixed canvas (`.lg-stage`, `z-index: -2`) sits below the DOM. Every frame
+- **Files:** `lib/environment.ts` (types, 7 glass materials, 10 environment
+  presets, the two painted `ARTWORKS`, palette, animated, scene, gradient and
+  solid option tables, normalisers, `glassCssVars` and `applyEnvironmentDom`),
+  `lib/environmentEngine.ts` (`LiquidGlassEngine`, one WebGL2 context),
+  `lib/environmentPanes.ts` (`PaneTracker`), `lib/environmentProvider.tsx`
+  (`EnvironmentProvider` and `useEnvironment`),
+  `components/environment/EnvironmentStudio.tsx`,
+  `app/(app)/appearance/page.tsx`, `components/art/ArtScene.tsx` (painted
+  `<picture>` layer), `components/art/RefractionDefs.tsx` (SVG displacement
+  filter) and `public/art/*` (AVIF/WebP exports, see `public/art/README.md`).
+  `AppShell` mounts the provider inside `AuthProvider` and renders
+  `RefractionDefs`; `layout.tsx` imports Fraunces + Manrope, preloads
+  `/art/tide-night-1280.avif` and uses theme-matched `themeColor`.
+- **Painted scenes (default):** `background.type = "art"` with
+  `background.art.artwork = "tide_night" | "tide_light"`. No WebGL context is
+  created; `ArtScene` renders a fixed `<picture>` (portrait mobile crop below
+  768px, 800/1280/1920 wide desktop sources, AVIF first with WebP fallback)
+  plus a veil: horizontal in landscape, vertical on mobile so the top hero text
+  sits in a calm quiet zone. `engineMode` becomes `"art"` and
+  `html[data-lg-engine="art"]` hides the WebGL canvas. Presets `tide_night`
+  (dark) and `tide_light` (light) are the defaults and use the single Iris
+  accent; selecting one in the studio, or switching artwork, follows the
+  painting's theme (Tide Light → Research, Tide Night → Trading) and resets
+  the glass/appearance to that preset. The studio's Painted scene panel shows
+  both artworks with live previews; background adjustments are hidden for art.
+- **Rendering pipeline (WebGL2 for non-art backgrounds; no Three.js, WebGPU
+  or ray tracing):** one fixed canvas (`.lg-stage`, `z-index: -2`) sits below
+  the DOM and is only active for solid, gradient, wallpaper, animated and
+  scene backgrounds. Every frame
   renders the background into an FBO with a fragment shader selected by
   background type: solid, linear or radial gradient, image (texture upload,
   9-tap blur, overlay, position and scale), or one of five animated shaders
@@ -648,13 +692,29 @@ connected / not enabled.
   `--lg-blur`, `--lg-reflection`, `--lg-edge`, `--lg-thickness`, `--lg-anim`,
   `--lg-sat`, `--lg-shadow`, `--lg-surface`, `--lg-border-a` and the pointer
   position `--lg-mx/--lg-my` from the same glass model and writes them to
-  `<html>`. `.glass`, `.glass-strong`, `.glass-subtle`, `.app-nav` and
-  `.card:not(.lg-pane)` use them for tint, `backdrop-filter` blur/saturation,
-  border, inner rim and shadow, with light-theme variants for hairline borders
-  and paper-like shadows. Cards that are not tracked as panes (in dialogs,
-  clipped containers, or in CSS fallback mode) keep this CSS glass. The
-  grouped `.glass` rule intentionally sets no `position`, so `fixed` and
-  `absolute` utility classes on floating chrome keep working.
+  `<html>`. The Atelier glass levels in `atelier.css` use theme tokens:
+  **Clear** (`.lg-surface[data-glass="clear"]`, `.glass`, `.glass-subtle`:
+  12px blur, thin tint — nav pills, chips, inputs, badges), **Regular**
+  (`.lg-surface[data-glass="regular"]`, `.glass-strong`, `.ed-masthead`:
+  20px blur, denser tint — the home ticker strip, research desks strip,
+  mastheads, mega menus, studio preview card) and **Solid** (default `.card`:
+  85–95% opaque surface with hairline border, no backdrop blur). Clear and
+  Regular draw a gradient rim with a double `background-clip` and an inner
+  specular highlight; `@supports not (backdrop-filter)` raises opacity,
+  `prefers-reduced-transparency` drops blur, and `prefers-contrast: more`
+  strengthens borders. Cards that are tracked as panes while WebGL runs keep
+  the shader layer. The grouped `.glass` rule intentionally sets no
+  `position`, so `fixed` and `absolute` utility classes on floating chrome
+  keep working.
+- **SVG refraction (progressive):** `RefractionDefs` injects one
+  `<filter id="lg-refract-edge">` (`feTurbulence` + `feDisplacementMap`) and,
+  only in Chromium (User-Agent Client Hints brand check, `backdrop-filter`
+  support, no reduced-transparency preference), sets
+  `html[data-refract="on"]`. Under that attribute `.lg-refract` Clear glass
+  controls (the brand pill) add `url(#lg-refract-edge)` to their
+  `backdrop-filter`. Other engines never see the filter and keep plain frosted
+  glass. It is deliberately limited to a few small chrome elements; the
+  earlier project-wide refraction on cards remains WebGL-only.
 - **Persistence:** the environment is stored in user preferences
   (`preferences.environment = { config, saved[] }` through
   `PUT /api/users/me/preferences`, debounced 500 ms). Wallpaper bytes live in
@@ -671,8 +731,8 @@ connected / not enabled.
   glass and above 0.66 forces light mode with light glass; switching to an
   animated or scene background from light mode forces dark mode. Changing
   `prefs.mode` from TopNav or Settings applies the matching preset (research →
-  Arctic, trading → Obsidian, ai → Midnight) unless the studio made the
-  change. Changing `prefs.active_workspace` applies the saved environment
+  tide_light, trading → tide_night, ai → tide_night) unless the studio made
+  the change; the studio's artwork switch sets the matching mode itself. Changing `prefs.active_workspace` applies the saved environment
   linked to that workspace. The engine is created lazily, resizes with the
   viewport, stops its loop when idle or hidden, re-renders on pointer moves,
   caps device pixel ratio at 1.6, and switches to its "lite" profile (pixel
@@ -685,7 +745,8 @@ connected / not enabled.
   `"css"`: the canvas is hidden, `.card` elements keep the CSS glass, and
   `.lg-bg-css` paints the palette-derived static gradient (or the wallpaper
   image) with overlay and vignette. Animated and scene motion is not
-  reproduced in this mode.
+  reproduced in this mode. Painted scenes never need this path: they are
+  `<picture>` images and work with CSS glass in every browser.
 
 ## 4. Deployment topology
 

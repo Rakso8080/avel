@@ -9,84 +9,155 @@
    trading  : deep-space "aura" — near-black canvas, slate panels, periwinkle accent
    ai       : the same deep space, one step cooler, with a violet accent
    ────────────────────────────────────────────────────────────────────────── */
-:root,
-[data-mode="research"] {
-  --canvas: 238 241 246;
-  --surface: 251 252 254;
-  --surface-2: 229 233 240;
-  --ink: 18 22 36;
-  --muted: 93 100 118;
-  --line: 214 220 232;
-  --accent: 52 86 209;
-  --accent-2: 112 72 248;
-  --up: 6 148 100;
-  --down: 214 58 88;
-  --warn: 176 112 14;
-  --info: 52 86 209;
-  --lime: 52 86 209;
-  --pink: 214 58 88;
-  --blue: 52 86 209;
-  --violet: 112 72 248;
-  --shadow: 18 22 36;
-  --font-display: var(--font-unbounded), var(--font-manrope), system-ui, sans-serif;
-  --glass-bg: 248 250 254;
-  --glass-alpha: 0.82;
-  --ring: 52 86 209;
-  /* Motion tokens: one easing and duration scale for the whole product. */
+/* ── ATELIER DESIGN TOKENS ("The Meridian Tide") ──────────────────────────
+   Named palette (documented in README / docs/ARCHITECTURE.md):
+   Dark  — Night Tide: night-950 #050B14 · night-900 #0A1724 · night-800 #12263A
+           tide-700 #243D52 · moon-50 #ECF3F6 · mist-300 #9FB4C2
+           iris-400 #8C9EFF · brass #D9A052 · up #3FD69A · down #FF7E8E · warn #F3BC57
+   Light — Morning Chalk: chalk-100 #F2EDE3 · chalk-50 #FBF8F2 · chalk-200 #E8E1D4
+           sand-300 #D3C9B8 · ink-900 #16232D · ink-600 #51606B
+           iris-600 #3450D6 · brass #C48A35 · up #0C7A58 · down #C23753 · warn #946010 */
+:root {
+  /* Type: two families — Fraunces (display) + Manrope (UI, body, numerals). */
+  --font-ui: var(--font-manrope), "Manrope", system-ui, sans-serif;
+  --font-display: var(--font-unbounded), "Fraunces", Georgia, "Times New Roman", serif;
+  --font-mono: var(--font-manrope), "Manrope", system-ui, sans-serif;
+
+  /* Fluid type scale — body is 16px. */
+  --text-kicker: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-data: 0.8125rem;
+  --text-body: 1rem;
+  --text-lead: clamp(1.0625rem, 1rem + 0.3vw, 1.25rem);
+  --text-h3: clamp(1.25rem, 1.15rem + 0.4vw, 1.5rem);
+  --text-h2: clamp(1.5rem, 1.25rem + 1vw, 2rem);
+  --text-h1: clamp(2rem, 1.5rem + 2vw, 3rem);
+  --text-display: clamp(2.5rem, 1.6rem + 3.6vw, 4.25rem);
+
+  /* Spacing — 4 / 8 px grid. */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 4rem;
+  --space-9: 6rem;
+
+  /* Radius — concentric: inner = outer − padding. */
+  --radius-xs: 8px;
+  --radius-sm: 12px;
+  --radius-md: 16px;
+  --radius-lg: 22px;
+  --radius-xl: 28px;
+  --radius-pill: 999px;
+
+  /* Motion. */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
   --dur-fast: 150ms;
   --dur-mid: 240ms;
   --dur-slow: 420ms;
+  --dur-press: 150ms;
+  --dur-hover: 200ms;
+  --dur-pop: 240ms;
+
+  /* Blur and z-index scale. */
+  --blur-clear: 12px;
+  --blur-regular: 20px;
+  --blur-solid: 4px;
+  --z-art: -2;
+  --z-veil: -1;
+  --z-content: 0;
+  --z-sticky: 20;
+  --z-nav: 40;
+  --z-popover: 50;
+  --z-modal: 60;
+  --z-toast: 70;
 }
 
-[data-mode="trading"] {
-  --canvas: 4 5 11;
-  --surface: 10 13 23;
-  --surface-2: 17 22 38;
-  --ink: 238 241 248;
-  --muted: 148 156 176;
-  --line: 29 35 54;
-  --accent: 142 169 255;
-  --accent-2: 255 158 86;
-  --up: 64 214 148;
-  --down: 246 96 124;
-  --warn: 245 184 58;
-  --info: 142 169 255;
-  --lime: 142 169 255;
-  --pink: 246 96 124;
-  --blue: 122 156 255;
-  --violet: 160 143 255;
-  --shadow: 0 0 0;
-  --font-display: var(--font-unbounded), var(--font-manrope), system-ui, sans-serif;
-  --glass-bg: 10 13 23;
-  --glass-alpha: 0.78;
-  --ring: 142 169 255;
+/* Light theme — Morning Chalk (research). */
+:root,
+[data-mode="research"] {
+  color-scheme: light;
+  --canvas: 242 237 227;
+  --surface: 251 248 242;
+  --surface-2: 232 225 212;
+  --ink: 22 35 45;
+  --muted: 81 96 107;
+  --line: 211 201 184;
+  --accent: 52 80 214;
+  --on-accent: 255 255 255;
+  --accent-2: 196 138 53;
+  --up: 12 122 88;
+  --down: 194 55 83;
+  --warn: 148 96 16;
+  --info: 52 80 214;
+  --lime: 12 122 88;
+  --pink: 194 55 83;
+  --blue: 52 80 214;
+  --violet: 108 88 208;
+  --shadow: 74 62 44;
+  --glass-bg: 251 248 242;
+  --glass-alpha: 0.9;
+  --ring: 52 80 214;
+
+  /* Glass tints and light: theme-aware, shadow tinted warm umber. */
+  --glass-clear-tint: 251 248 242;
+  --glass-clear-alpha: 0.36;
+  --glass-regular-tint: 251 248 242;
+  --glass-regular-alpha: 0.64;
+  --glass-solid-tint: 251 248 242;
+  --glass-solid-alpha: 0.93;
+  --glass-rim-top: rgb(255 255 255 / 0.9);
+  --glass-rim-bottom: rgb(120 105 84 / 0.24);
+  --glass-spec: 255 255 255;
+  --glass-spec-a: 0.72;
+  --glass-shadow-color: 74 62 44;
+  --glass-shadow-a: 0.22;
 }
 
+/* Dark theme — Night Tide (trading + ai). One Iris accent in every mode. */
+[data-mode="trading"],
 [data-mode="ai"] {
-  --canvas: 3 4 10;
-  --surface: 8 11 22;
-  --surface-2: 14 18 36;
-  --ink: 236 240 252;
-  --muted: 146 154 184;
-  --line: 28 34 62;
-  --accent: 150 140 255;
-  --accent-2: 255 158 86;
-  --up: 64 214 148;
-  --down: 246 96 124;
-  --warn: 245 184 58;
-  --info: 142 169 255;
-  --lime: 150 140 255;
-  --pink: 246 96 124;
-  --blue: 122 156 255;
-  --violet: 160 143 255;
-  --shadow: 0 0 0;
-  --font-display: var(--font-unbounded), var(--font-manrope), system-ui, sans-serif;
-  --glass-bg: 8 11 22;
+  color-scheme: dark;
+  --canvas: 5 11 20;
+  --surface: 10 23 36;
+  --surface-2: 18 38 58;
+  --ink: 236 243 246;
+  --muted: 159 180 194;
+  --line: 36 61 82;
+  --accent: 140 158 255;
+  --on-accent: 5 11 20;
+  --accent-2: 217 160 82;
+  --up: 63 214 154;
+  --down: 255 126 142;
+  --warn: 243 188 87;
+  --info: 140 158 255;
+  --lime: 63 214 154;
+  --pink: 255 126 142;
+  --blue: 140 158 255;
+  --violet: 140 158 255;
+  --shadow: 2 8 18;
+  --glass-bg: 8 20 33;
   --glass-alpha: 0.8;
-  --ring: 150 140 255;
+  --ring: 140 158 255;
+
+  --glass-clear-tint: 8 20 33;
+  --glass-clear-alpha: 0.36;
+  --glass-regular-tint: 8 20 33;
+  --glass-regular-alpha: 0.64;
+  --glass-solid-tint: 9 20 33;
+  --glass-solid-alpha: 0.93;
+  --glass-rim-top: rgb(255 255 255 / 0.26);
+  --glass-rim-bottom: rgb(255 255 255 / 0.05);
+  --glass-spec: 255 255 255;
+  --glass-spec-a: 0.16;
+  --glass-shadow-color: 2 8 18;
+  --glass-shadow-a: 0.55;
 }
+[data-mode="ai"] { --canvas: 6 12 24; }
 
 * {
   border-color: rgb(var(--line));
@@ -97,17 +168,18 @@ html {
   text-rendering: optimizeLegibility;
   scroll-behavior: smooth;
   scroll-padding-top: 86px;
+  background-color: rgb(var(--canvas));
 }
 
 body {
   background-color: rgb(var(--canvas));
   color: rgb(var(--ink));
   font-family: var(--font-manrope), system-ui, sans-serif;
-  font-size: 14.5px;
-  line-height: 1.55;
+  font-size: 16px;
+  line-height: 1.6;
   min-height: 100vh;
   font-optical-sizing: auto;
-  letter-spacing: -0.003em;
+  letter-spacing: 0;
 }
 
 h1, h2, h3 { text-wrap: balance; }
@@ -895,303 +967,3 @@ body::before {
 .reduce-motion .btn:hover:not(:disabled),
 .reduce-motion .btn-ghost:active:not(:disabled) { transform: none !important; }
 .reduce-motion .card-interactive:hover { transform: none !important; }
-
-/* ══════════════════════════════════════════════════════════════════════════
-   LIQUID GLASS ENVIRONMENT SYSTEM
-   One material model, shared by the WebGL2 stage and the CSS surfaces.
-   JS (EnvironmentProvider) writes --lg-* variables on <html>:
-     --lg-tint (rgb triplet)  --lg-tint-a  --lg-blur  --lg-reflection
-     --lg-edge  --lg-thickness  --lg-anim  --lg-sat  --lg-shadow
-     --lg-surface  --lg-border-a  --lg-mx / --lg-my (pointer light position)
-   The WebGL engine paints the background and refractive card panes beneath
-   the DOM; floating chrome uses the same material through backdrop filters.
-   ══════════════════════════════════════════════════════════════════════════ */
-
-.lg-stage {
-  position: fixed;
-  inset: 0;
-  width: 100vw;
-  height: 100vh;
-  z-index: -2;
-  display: block;
-  pointer-events: none;
-}
-:root[data-lg-engine="css"] .lg-stage { display: none; }
-:root[data-lg-engine] body::before { display: none !important; }
-:root[data-lg-engine] { background-color: rgb(var(--canvas)); }
-/* The body must stay transparent: an opaque body background paints above the
-   fixed stage canvas and would hide the rendered environment and glass panes. */
-:root[data-lg-engine] body { background-color: transparent !important; }
-
-/* CSS fallback background (used only when WebGL2 is unavailable) */
-.lg-bg-css {
-  position: fixed;
-  inset: 0;
-  z-index: -3;
-  overflow: hidden;
-  pointer-events: none;
-}
-.lg-bg-css-fill,
-.lg-bg-css-media {
-  position: absolute;
-  inset: -4%;
-  background-repeat: no-repeat;
-  transition: opacity 500ms var(--ease-out), filter 500ms var(--ease-out);
-}
-.lg-bg-css-overlay { position: absolute; inset: 0; }
-.lg-bg-css-vignette {
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(120% 100% at 50% 45%, transparent 38%, rgb(0 0 0 / 0.7) 100%);
-}
-
-/* ── Floating chrome: .glass / .glass-strong / .glass-subtle / .app-nav ── */
-/* Do not set `position` here: floating chrome uses utility classes (fixed/absolute). */
-:root[data-env-preset] .glass,
-:root[data-env-preset] .glass-strong,
-:root[data-env-preset] .glass-subtle {
-  -webkit-backdrop-filter: blur(var(--lg-blur, 22px)) saturate(var(--lg-sat, 1.3));
-  backdrop-filter: blur(var(--lg-blur, 22px)) saturate(var(--lg-sat, 1.3));
-  transition: background-color 500ms var(--ease-out), border-color 500ms var(--ease-out), box-shadow 500ms var(--ease-out), backdrop-filter 500ms var(--ease-out);
-}
-:root[data-env-preset] .glass {
-  background-color: rgb(var(--lg-tint) / var(--lg-tint-a));
-  background-image:
-    radial-gradient(120% 100% at var(--lg-mx, 50%) var(--lg-my, 35%), rgb(255 255 255 / calc(var(--lg-reflection, 0.5) * 0.14)), transparent 58%),
-    linear-gradient(180deg, rgb(255 255 255 / calc(var(--lg-reflection, 0.5) * 0.26)), rgb(255 255 255 / 0.02) 38%, rgb(0 0 0 / calc(var(--lg-thickness, 0.4) * 0.22)));
-  border: 1px solid rgb(var(--line) / 0.8);
-  border-top-color: rgb(255 255 255 / calc(var(--lg-edge, 0.5) * 0.3 + 0.04));
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / calc(var(--lg-edge, 0.5) * 0.55 + 0.05)),
-    inset 0 -1px 0 rgb(0 0 0 / calc(var(--lg-thickness, 0.4) * 0.28)),
-    0 24px 56px -28px rgb(0 0 0 / calc(var(--lg-shadow, 0.5) * 1.5 + 0.15));
-}
-:root[data-env-preset] .glass-strong {
-  background-color: rgb(var(--lg-tint) / calc(var(--lg-tint-a, 0.4) * 1.16 + 0.24));
-  background-image:
-    radial-gradient(130% 110% at var(--lg-mx, 50%) var(--lg-my, 30%), rgb(255 255 255 / calc(var(--lg-reflection, 0.5) * 0.17)), transparent 60%),
-    linear-gradient(180deg, rgb(255 255 255 / calc(var(--lg-reflection, 0.5) * 0.3)), rgb(255 255 255 / 0.025) 40%, rgb(0 0 0 / calc(var(--lg-thickness, 0.4) * 0.26)));
-  border: 1px solid rgb(var(--line) / 0.9);
-  border-top-color: rgb(255 255 255 / calc(var(--lg-edge, 0.5) * 0.34 + 0.06));
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / calc(var(--lg-edge, 0.5) * 0.62 + 0.06)),
-    inset 0 -1px 0 rgb(0 0 0 / calc(var(--lg-thickness, 0.4) * 0.32)),
-    0 30px 74px -28px rgb(0 0 0 / calc(var(--lg-shadow, 0.5) * 1.7 + 0.2)),
-    0 6px 18px -8px rgb(0 0 0 / calc(var(--lg-shadow, 0.5) * 0.8 + 0.1));
-  -webkit-backdrop-filter: blur(calc(var(--lg-blur, 22px) * 1.18)) saturate(var(--lg-sat, 1.3));
-  backdrop-filter: blur(calc(var(--lg-blur, 22px) * 1.18)) saturate(var(--lg-sat, 1.3));
-}
-:root[data-env-preset] .glass-subtle {
-  background-color: rgb(var(--lg-tint) / calc(var(--lg-tint-a, 0.4) * 0.62 + 0.02));
-  background-image: radial-gradient(120% 100% at var(--lg-mx, 50%) var(--lg-my, 30%), rgb(255 255 255 / calc(var(--lg-reflection, 0.5) * 0.1)), transparent 58%);
-  -webkit-backdrop-filter: blur(calc(var(--lg-blur, 22px) * 0.72)) saturate(var(--lg-sat, 1.3));
-  backdrop-filter: blur(calc(var(--lg-blur, 22px) * 0.72)) saturate(var(--lg-sat, 1.3));
-  border: 1px solid rgb(255 255 255 / calc(var(--lg-edge, 0.5) * 0.18 + 0.04));
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / calc(var(--lg-edge, 0.5) * 0.34)), 0 10px 26px -18px rgb(0 0 0 / calc(var(--lg-shadow, 0.5) * 1.1 + 0.05));
-}
-
-/* Light environments: hairline borders and paper-like soft shadows */
-:root[data-env-preset][data-env-theme="light"] .glass,
-:root[data-env-preset][data-env-theme="light"] .glass-strong {
-  background-image:
-    radial-gradient(120% 100% at var(--lg-mx, 50%) var(--lg-my, 30%), rgb(255 255 255 / calc(var(--lg-reflection, 0.5) * 0.42)), transparent 60%),
-    linear-gradient(180deg, rgb(255 255 255 / calc(var(--lg-reflection, 0.5) * 0.55 + 0.1)), rgb(255 255 255 / 0.08) 46%, rgb(110 100 88 / calc(var(--lg-thickness, 0.4) * 0.1)));
-  border-color: rgb(var(--line) / 0.8);
-  border-top-color: rgb(255 255 255 / 0.9);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.9),
-    inset 0 -1px 0 rgb(80 70 55 / calc(var(--lg-thickness, 0.4) * 0.12)),
-    0 24px 54px -30px rgb(30 26 20 / calc(var(--lg-shadow, 0.4) * 0.65 + 0.12));
-}
-:root[data-env-preset][data-env-theme="light"] .glass-subtle {
-  border-color: rgb(var(--line) / 0.65);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.8), 0 10px 26px -20px rgb(30 26 20 / 0.22);
-}
-
-/* Top navigation uses the material with a stronger tint so content scrolls beneath it cleanly */
-:root[data-env-preset] .app-nav {
-  /* Canvas base keeps navigation text readable over bright scenes; the tint and
-     pointer sheen layers add the glass material on top. */
-  background-color: rgb(var(--canvas) / 0.8);
-  background-image:
-    radial-gradient(900px 260px at var(--lg-mx, 50%) var(--lg-my, 40%), rgb(255 255 255 / calc(var(--lg-reflection, 0.5) * 0.09)), transparent 65%),
-    linear-gradient(180deg, rgb(var(--lg-tint) / calc(var(--lg-tint-a, 0.4) * 0.5 + 0.05)), rgb(var(--lg-tint) / calc(var(--lg-tint-a, 0.4) * 0.28 + 0.02)));
-  -webkit-backdrop-filter: blur(calc(var(--lg-blur, 22px) * 1.1)) saturate(var(--lg-sat, 1.3));
-  backdrop-filter: blur(calc(var(--lg-blur, 22px) * 1.1)) saturate(var(--lg-sat, 1.3));
-  border-bottom: 1px solid rgb(255 255 255 / calc(var(--lg-edge, 0.5) * 0.14 + 0.03));
-  box-shadow: 0 18px 46px -34px rgb(0 0 0 / calc(var(--lg-shadow, 0.5) * 1.4 + 0.3)), inset 0 -1px 0 rgb(255 255 255 / 0.04);
-  transition: background-color 500ms var(--ease-out), background-image 500ms var(--ease-out), border-color 500ms var(--ease-out), box-shadow 500ms var(--ease-out);
-}
-:root[data-env-preset][data-env-theme="light"] .app-nav {
-  border-bottom-color: rgb(var(--line) / 0.8);
-  box-shadow: 0 16px 40px -32px rgb(30 26 20 / 0.35), inset 0 -1px 0 rgb(255 255 255 / 0.6);
-}
-
-/* ── Cards: shader panes under the DOM, material CSS everywhere else ── */
-:root[data-env-preset] .card {
-  transition: background-color 500ms var(--ease-out), border-color 500ms var(--ease-out), box-shadow 500ms var(--ease-out), backdrop-filter 500ms var(--ease-out);
-}
-:root[data-env-preset] .card-interactive {
-  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), border-color 300ms ease, box-shadow 300ms ease, background-color 300ms ease;
-}
-:root[data-lg-engine] .card:not(.lg-pane) {
-  background-color: rgb(var(--lg-tint) / calc(var(--lg-tint-a, 0.4) + 0.14));
-  background-image:
-    radial-gradient(680px circle at var(--lg-mx, 50%) var(--lg-my, 35%), rgb(255 255 255 / calc(var(--lg-reflection, 0.5) * 0.1)), transparent 62%),
-    linear-gradient(180deg, rgb(255 255 255 / calc(var(--lg-reflection, 0.5) * 0.16)), rgb(255 255 255 / 0.015) 40%, rgb(0 0 0 / calc(var(--lg-thickness, 0.4) * 0.16)));
-  -webkit-backdrop-filter: blur(var(--lg-blur, 20px)) saturate(var(--lg-sat, 1.3));
-  backdrop-filter: blur(var(--lg-blur, 20px)) saturate(var(--lg-sat, 1.3));
-  border-color: rgb(255 255 255 / calc(var(--lg-border-a, 0.15) * 0.8));
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / calc(var(--lg-edge, 0.5) * 0.5 + 0.06)),
-    0 26px 52px -36px rgb(0 0 0 / calc(var(--lg-shadow, 0.5) * 1.4 + 0.1));
-}
-:root[data-lg-engine][data-env-theme="light"] .card:not(.lg-pane) {
-  border-color: rgb(var(--line) / 0.8);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.9), 0 24px 48px -34px rgb(30 26 20 / calc(var(--lg-shadow, 0.4) * 0.55 + 0.1));
-  background-image:
-    radial-gradient(680px circle at var(--lg-mx, 50%) var(--lg-my, 35%), rgb(255 255 255 / calc(var(--lg-reflection, 0.5) * 0.35)), transparent 62%),
-    linear-gradient(180deg, rgb(255 255 255 / 0.4), rgb(255 255 255 / 0.05) 42%, rgb(110 100 88 / calc(var(--lg-thickness, 0.4) * 0.06)));
-}
-
-/* Shader glass pane: the WebGL canvas paints body, refraction and rim light */
-:root[data-lg-engine="webgl"] .card.lg-pane {
-  background-color: transparent !important;
-  background-image: none !important;
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
-  border-color: rgb(255 255 255 / calc(var(--lg-border-a, 0.15) * 0.62));
-  box-shadow: 0 26px 54px -36px rgb(0 0 0 / calc(var(--lg-shadow, 0.5) * 1.4 + 0.12));
-}
-:root[data-lg-engine="webgl"][data-env-theme="light"] .card.lg-pane {
-  border-color: rgb(var(--line) / 0.62);
-  box-shadow: 0 24px 48px -34px rgb(30 26 20 / calc(var(--lg-shadow, 0.4) * 0.5 + 0.1));
-}
-:root[data-lg-engine="webgl"] .card.lg-pane.card-interactive:hover {
-  border-color: rgb(var(--accent) / 0.48);
-  box-shadow: 0 30px 60px -34px rgb(0 0 0 / 0.6);
-}
-
-/* ── Material sample tile (Appearance studio previews) ── */
-.lg-sample {
-  position: relative;
-  overflow: hidden;
-  border-radius: 16px;
-  background-color: rgb(var(--lg-tint, 12 16 28) / var(--lg-tint-a, 0.4));
-  background-image:
-    radial-gradient(120% 100% at var(--lg-mx, 50%) var(--lg-my, 30%), rgb(255 255 255 / calc(var(--lg-reflection, 0.5) * 0.2)), transparent 58%),
-    linear-gradient(180deg, rgb(255 255 255 / calc(var(--lg-reflection, 0.5) * 0.3)), rgb(255 255 255 / 0.02) 40%, rgb(0 0 0 / calc(var(--lg-thickness, 0.4) * 0.24)));
-  -webkit-backdrop-filter: blur(var(--lg-blur, 18px)) saturate(var(--lg-sat, 1.3));
-  backdrop-filter: blur(var(--lg-blur, 18px)) saturate(var(--lg-sat, 1.3));
-  border: 1px solid rgb(255 255 255 / calc(var(--lg-edge, 0.5) * 0.3 + 0.05));
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / calc(var(--lg-edge, 0.5) * 0.55 + 0.05)),
-    inset 0 -1px 0 rgb(0 0 0 / calc(var(--lg-thickness, 0.4) * 0.28)),
-    0 16px 34px -22px rgb(0 0 0 / 0.6);
-  transition: transform 220ms var(--ease-out), border-color 220ms ease, box-shadow 220ms ease, background-color 300ms ease;
-}
-.lg-sample::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: linear-gradient(115deg, transparent 30%, rgb(255 255 255 / calc(var(--lg-reflection, 0.5) * 0.2)) 46%, transparent 60%);
-  transform: translateX(calc((var(--lg-mx, 50%) - 50%) * 0.2));
-  pointer-events: none;
-  transition: transform 400ms var(--ease-out);
-}
-
-/* ── Appearance studio controls ── */
-.lg-studio-slider {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 100%;
-  height: 4px;
-  border-radius: 999px;
-  background: linear-gradient(90deg, rgb(var(--accent) / 0.85), rgb(var(--accent) / 0.85)) 0 0 / var(--fill, 50%) 100% no-repeat, rgb(var(--muted) / 0.28);
-  outline: none;
-  cursor: pointer;
-}
-.lg-studio-slider::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: rgb(var(--surface));
-  border: 2px solid rgb(var(--accent));
-  box-shadow: 0 2px 8px rgb(0 0 0 / 0.35);
-  cursor: pointer;
-}
-.lg-studio-slider::-moz-range-thumb {
-  width: 13px;
-  height: 13px;
-  border-radius: 50%;
-  background: rgb(var(--surface));
-  border: 2px solid rgb(var(--accent));
-  box-shadow: 0 2px 8px rgb(0 0 0 / 0.35);
-  cursor: pointer;
-}
-.lg-swatch-input {
-  position: relative;
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  overflow: hidden;
-  border: 1px solid rgb(var(--line) / 0.9);
-  box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.14);
-  flex: none;
-}
-.lg-swatch-input input[type="color"] {
-  position: absolute;
-  inset: -6px;
-  width: 46px;
-  height: 46px;
-  padding: 0;
-  border: 0;
-  background: none;
-  cursor: pointer;
-}
-.lg-pill-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  border-radius: 999px;
-  border: 1px solid rgb(var(--line) / 0.8);
-  background-color: rgb(var(--surface) / 0.55);
-  padding: 6px 12px;
-  font-size: 12px;
-  font-weight: 600;
-  color: rgb(var(--ink));
-  transition: border-color 180ms ease, background-color 180ms ease, color 180ms ease, transform 140ms ease;
-}
-.lg-pill-btn:hover { border-color: rgb(var(--accent) / 0.5); background-color: rgb(var(--surface-2) / 0.6); }
-.lg-pill-btn:active { transform: scale(0.98); }
-.lg-pill-btn[data-active="true"] {
-  border-color: rgb(var(--accent) / 0.65);
-  background-color: rgb(var(--accent) / 0.14);
-  color: rgb(var(--ink));
-}
-:root[data-env-theme="light"] .lg-sample {
-  border-color: rgb(20 24 36 / 0.1);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.85), 0 16px 32px -22px rgb(30 26 20 / 0.35);
-}
-
-@media (max-width: 640px) {
-  .lg-stage { width: 100vw; height: 100vh; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  :root[data-env-preset] .glass,
-  :root[data-env-preset] .glass-strong,
-  :root[data-env-preset] .glass-subtle,
-  :root[data-env-preset] .card,
-  :root[data-env-preset] .app-nav,
-  .lg-sample,
-  .lg-sample::after { transition: none !important; }
-}
-.reduce-motion :root[data-env-preset] .glass,
-.reduce-motion :root[data-env-preset] .glass-strong,
-.reduce-motion :root[data-env-preset] .glass-subtle,
-.reduce-motion :root[data-env-preset] .card { transition: none !important; }

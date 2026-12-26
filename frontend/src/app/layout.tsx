@@ -1,14 +1,15 @@
 import type { Metadata, Viewport } from "next";
-import { Manrope, Space_Mono, Unbounded } from "next/font/google";
+import { Fraunces, Manrope } from "next/font/google";
 import "./globals.css";
+import "./atelier.css";
 import { AuthProvider } from "@/lib/auth";
 import { ToastProvider } from "@/lib/toast";
 
-/* Orbit type system: Unbounded for display headlines, Manrope for interface and
-   body text, Space Mono for small technical labels. */
+/* Atelier type system (two families): Fraunces for display headlines and
+   Manrope for interface, body text and tabular numerals. Labels use tracked
+   uppercase Manrope, so the old mono variable now aliases Manrope. */
 const manrope = Manrope({ subsets: ["latin"], variable: "--font-manrope", display: "swap" });
-const unbounded = Unbounded({ subsets: ["latin"], variable: "--font-unbounded", display: "swap", weight: ["500", "600", "700", "800"] });
-const mono = Space_Mono({ subsets: ["latin"], variable: "--font-mono", display: "swap", weight: ["400", "700"] });
+const fraunces = Fraunces({ subsets: ["latin"], variable: "--font-unbounded", display: "swap" });
 
 export const metadata: Metadata = {
   title: "Avel Trading Pannel — Global Market Intelligence",
@@ -18,8 +19,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#EEF1F6" },
-    { media: "(prefers-color-scheme: dark)", color: "#04050B" },
+    { media: "(prefers-color-scheme: light)", color: "#F2EDE3" },
+    { media: "(prefers-color-scheme: dark)", color: "#050B14" },
   ],
   width: "device-width",
   initialScale: 1,
@@ -29,9 +30,11 @@ const modeBootstrap = `(function(){try{var d=document.documentElement;var m=loca
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" data-mode="trading" suppressHydrationWarning className={`${manrope.variable} ${unbounded.variable} ${mono.variable}`}>
+    <html lang="en" data-mode="trading" suppressHydrationWarning className={`${manrope.variable} ${fraunces.variable}`}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: modeBootstrap }} />
+        {/* Preload only the default (dark, desktop) hero scene. Light and mobile art load with high priority from the <picture>. */}
+        <link rel="preload" as="image" href="/art/tide-night-1280.avif" type="image/avif" media="(min-width: 768px)" />
       </head>
       <body className="antialiased">
         <AuthProvider>

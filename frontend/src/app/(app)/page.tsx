@@ -851,27 +851,27 @@ export default function LoungePage() {
 
   return (
     <div>
-      <header className="mb-5 border-b border-line/70 pb-5">
-        <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-          <div className="min-w-0">
-            <p className="kicker mb-2">{dateLine}</p>
-            <h1 className="font-display text-[1.75rem] leading-[1.08] tracking-[-0.045em] text-ink sm:text-[2.1rem]">{greeting}, {firstName}.</h1>
-            <p className="mt-2 max-w-2xl text-[13.5px] leading-relaxed text-muted">
+      <header className="atelier-hero mb-6">
+        <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+          <div className="min-w-0 max-w-[36rem]">
+            <p className="hero-kicker kicker mb-3">{dateLine}</p>
+            <h1 className="hero-display">{greeting}, {firstName}.</h1>
+            <p className="hero-lead mt-4">
               Your calm starting point for global markets, research and ideas. Everything below is built from your own interests.
             </p>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 flex-wrap items-center gap-2.5">
             <button type="button" className="btn" onClick={() => setCustomiseOpen(true)}>
-              <Settings2 size={14} /> Customise
+              <Settings2 size={15} /> Customise
             </button>
             <Link href="/research" className="btn btn-primary">
-              <Sparkles size={14} /> New research
+              <Sparkles size={15} /> New research
             </Link>
           </div>
         </div>
 
         {/* Favourite-quote ribbon — the same real quotes as Your Markets, in a compact editorial strip. */}
-        <div className="mt-4 overflow-hidden rounded-[18px] border border-line/80 bg-surface/60">
+        <div className="lg-surface mt-7 overflow-hidden rounded-[18px]" data-glass="regular">
           <TickerStrip
             tone="light"
             items={favorites.map((sym) => {
@@ -893,7 +893,7 @@ export default function LoungePage() {
         </div>
 
         {ds && (
-          <div className="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-muted">
+          <div className="lg-surface mt-3 flex w-fit max-w-full flex-wrap items-center gap-x-2.5 gap-y-1 rounded-full px-3.5 py-1.5 text-[11px] text-muted" data-glass="clear">
             <Badge tone={ds.live_assets > 0 ? "up" : "neutral"}>{ds.live_assets} provider-sourced instrument{ds.live_assets === 1 ? "" : "s"}</Badge>
             <Badge tone={ds.demo_assets > 0 ? "demo" : "neutral"}>{ds.demo_assets} simulated demo</Badge>
             <span className="hidden sm:inline">·</span>

@@ -22,9 +22,31 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState<"form" | "demo" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [gate, setGate] = useState<"checking" | "locked" | "open">("checking");
+  const [gateKey, setGateKey] = useState("");
+  const [gateBusy, setGateBusy] = useState(false);
+  const [gateError, setGateError] = useState<string | null>(null);
 
   useEffect(() => {
     document.documentElement.dataset.mode = "research";
+  }, []);
+
+  // The secret-key gate sits in front of the sign-in form and is checked by the API.
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const res = await fetch("/api/access/status", { cache: "no-store" });
+        const data = await res.json();
+        if (!alive) return;
+        setGate(data?.required && !data?.unlocked ? "locked" : "open");
+      } catch {
+        if (alive) setGate("open");
+      }
+    })();
+    return () => {
+      alive = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -72,6 +94,32 @@ export default function LoginPage() {
       setError(err?.message || "Could not open the demo workspace. Is the backend running?");
     } finally {
       setBusy(null);
+    }
+  };
+
+  const unlockGate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setGateError(null);
+    if (!gateKey.trim()) {
+      setGateError("Please enter the secret key.");
+      return;
+    }
+    setGateBusy(true);
+    try {
+      const res = await fetch("/api/access/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ key: gateKey.trim() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.detail || "That secret key is not correct.");
+      setGateKey("");
+      setError(null);
+      setGate("open");
+    } catch (err: any) {
+      setGateError(err?.message || "That secret key is not correct.");
+    } finally {
+      setGateBusy(false);
     }
   };
 
@@ -123,6 +171,48 @@ export default function LoginPage() {
             <Wordmark />
           </div>
 
+          {gate === "checking" ? (
+            <p className="flex items-center gap-2 text-[13px] text-muted">
+              <Loader2 size={15} className="animate-spin" /> Checking access…
+            </p>
+          ) : gate === "locked" ? (
+            <>
+              <p className="kicker mb-2">Private workspace</p>
+              <h2 className="font-display text-[1.55rem] font-bold leading-[1.14] tracking-[-0.04em] text-ink">Enter the secret key</h2>
+              <p className="mt-2 text-[13px] leading-relaxed text-muted">This desk is locked. Type the secret key to open the sign-in form.</p>
+              <form onSubmit={unlockGate} className="mt-6 space-y-3.5" noValidate>
+                <div>
+                  <label className="label" htmlFor="gate-key">Secret key</label>
+                  <input
+                    id="gate-key"
+                    type="password"
+                    className="input"
+                    value={gateKey}
+                    onChange={(e) => setGateKey(e.target.value)}
+                    placeholder="Secret key"
+                    autoComplete="off"
+                    autoCapitalize="off"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    autoFocus
+                  />
+                </div>
+                {gateError && (
+                  <p className="rounded-lg border border-down/30 bg-down/[0.06] px-3 py-2 text-[12.5px] leading-relaxed text-down" role="alert">
+                    {gateError}
+                  </p>
+                )}
+                <button type="submit" className="btn btn-primary btn-lg w-full" disabled={gateBusy || gateKey.length === 0}>
+                  {gateBusy ? <Loader2 size={15} className="animate-spin" /> : <Lock size={14} />}
+                  {gateBusy ? "Checking…" : "Unlock"}
+                </button>
+              </form>
+              <p className="mt-5 text-[11.5px] leading-relaxed text-muted">
+                The key is checked on the server. A correct key unlocks sign-in on this browser for 30 days.
+              </p>
+            </>
+          ) : (
+            <>
           <p className="kicker mb-2">Welcome</p>
           <h2 className="font-display text-[1.55rem] font-bold leading-[1.14] tracking-[-0.04em] text-ink">{tab === "signin" ? "Sign in to your desk" : "Create your desk"}</h2>
           <p className="mt-2 text-[13px] leading-relaxed text-muted">
@@ -190,6 +280,8 @@ export default function LoginPage() {
           <p className="mt-5 text-[11.5px] leading-relaxed text-muted">
             Demo account: <span className="num">demo@avel.local</span> / <span className="num">avel-demo</span>. Passwords are hashed on the server. API keys are encrypted and never sent back to the browser.
           </p>
+            </>
+          )}
         </div>
       </section>
     </div>

@@ -124,6 +124,12 @@ Open <http://localhost:3000>. Production build: `npm run build && npm start`.
 
 ### 3. Sign in
 
+- **Secret key first:** the login page asks for a secret key before it shows
+  the sign-in form. The key is checked by the backend
+  (`POST /api/access/verify`); a correct key sets an HttpOnly `avel_gate`
+  cookie for 30 days. Login, demo and register calls return 403 without it.
+  The key comes from the `ACCESS_KEY` setting in `backend/.env` (or the
+  environment); leave it empty to turn the gate off.
 - **One click:** “Enter the demo workspace” on the login page.
 - **Demo account:** `demo@avel.local` / `avel-demo`
 - Or create your own account (email + password, hashed with PBKDF2).
@@ -215,7 +221,11 @@ account, 3 strategies, sample journal entries and alerts.
   wide shot. It animates only from persisted tasks and real agent events;
   reduced motion calms the motion.
 - **Liquid Glass environments** — *Appearance* (`/appearance`, also the
-  palette icon in the top bar and Settings → Appearance). Backgrounds: solid
+  palette icon in the top bar and Settings → Appearance). Backgrounds:
+  **Painted scenes** are the default — *Tide Night* (dark) and *Tide Light*
+  (light), the Meridian Tide: a brass armillary sphere rising from a painted
+  tide, exported as static AVIF/WebP images (desktop 1920/1280/800 plus a
+  portrait mobile crop), so they cost no GPU work. Also solid
   colour, custom linear or radial gradient with multiple stops, uploaded
   wallpaper (JPG/PNG/WebP; position, scale, blur, brightness, contrast,
   saturation, opacity and overlay colour), five animated ambient shaders
@@ -225,17 +235,36 @@ account, 3 strategies, sample journal entries and alerts.
   and High-Transparency, each tunable for transparency, refraction, blur,
   reflection, edge light, thickness, tint and liquid motion. Interface:
   light/dark, accent, surface intensity, contrast, borders, shadows, density
-  and animation. Eight presets (Obsidian, Arctic, Pearl, Midnight, Aurora,
-  Carbon, Crystal, Custom) change background, glass, accent and lighting
-  together. Saved environments can be named, applied, renamed, duplicated,
+  and animation. Ten presets (Tide Night, Tide Light, Obsidian, Arctic,
+  Pearl, Midnight, Aurora, Carbon, Crystal, Custom) change background, glass,
+  accent and lighting together; Tide Night and Tide Light carry the one Iris
+  accent and pair with the dark and light themes. Saved environments can be named, applied, renamed, duplicated,
   deleted, linked to a workspace (they apply when you switch to that
   workspace) and reset. All edits preview live, persist to
   `preferences.environment` (`config` and `saved[]`) and are cached in
   `localStorage` for first paint. Wallpapers are compressed in the browser
   (JPEG, max 1920 px) and stored on the profile (`/api/users/me/wallpaper`).
   Uploading a wallpaper or choosing an animated or scene background adapts
-  the theme and glass for readability. Shader glass needs WebGL2; without it
-  the app shows a static gradient from the same palette with CSS glass cards.
+  the theme and glass for readability; choosing a painted scene follows the
+  painting's light or dark theme. The default art environments need no WebGL.
+  Shader glass (animated, scene, wallpaper) needs WebGL2; without it the app
+  shows a static gradient from the same palette with CSS glass cards.
+- **Atelier design language** — *The Meridian Tide* redesign. Two type
+  families only: Fraunces for display, Manrope for interface and numbers.
+  Body text is 16px; labels, meta and dense copy use a compact scale with an
+  app-wide floor of 12px for legacy tiny utilities. Light mode is Morning
+  Chalk (pale `242 237 227` canvas, deep `22 35 45` ink) and dark mode is
+  Night Tide (deep `5 11 20` canvas, soft `236 243 246` ink); one Iris accent
+  (`52 80 214` light, `140 158 255` dark) runs through trading, research and
+  AI modes. Three glass levels: Clear (12px blur — navigation pills, chips,
+  inputs), Regular (20px blur — mastheads, featured panels, the ticker bar)
+  and Solid (85–95% opaque cards). Chrome is a floating pill bar (brand, main
+  navigation, actions) with a sliding active indicator and the editorial mega
+  menus; below 1024px a bottom dock (Home, Markets, Research, AI, More) with
+  44px targets and safe-area padding replaces the main links. All of this
+  lives in `app/atelier.css`, imported after `app/globals.css`. Keyboard
+  focus rings, `prefers-reduced-motion`, `prefers-reduced-transparency`,
+  `prefers-contrast: more` and no-`backdrop-filter` fallbacks are built in.
 - **3D stage identity** — every library scene shares the darker obsidian
   orbital stage and backdrop; the Market Intelligence Network is mounted on a
   machined CommandDeck with a focus plinth and gimbal collar instead of a
@@ -307,6 +336,7 @@ Copy `.env.example` to `backend/.env` (or use `docker compose`). Key settings:
 | Variable | Purpose |
 | --- | --- |
 | `SECRET_KEY` | Signs JWTs and derives the Fernet key that encrypts stored provider keys. **Change it for anything beyond local use.** |
+| `ACCESS_KEY` | Secret key required on the login page before sign-in (set it in `backend/.env`). Leave empty to disable the gate. |
 | `DATABASE_URL` | `sqlite:///...` by default; PostgreSQL via `postgresql+psycopg://...`. |
 | `CORS_ORIGINS` | Comma-separated browser origins. |
 | `ALLOW_DEMO_DATA` | Allow labelled demo fallback (`true` by default). |
@@ -466,9 +496,16 @@ More detail: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and
   accounts, and IBKR needs a local Client Portal Gateway that is not built.
 - **Market read, strategy checks and chart-line review** are deterministic rules over the candle series the chart already shows (labelled demo data where applicable). They classify the current chart, describe setups and give reference levels; they do not forecast prices, learn from your trades, or give personal investment advice, and the UI says so. "Save to journal" copies one trade's facts into a manual draft entry; orders are not auto-imported into the journal.
 - **Liquid Glass rendering limits:** refraction, blur, tint, rim light and
-  pointer highlights on cards are WebGL2 fragment-shader output; navigation,
-  menus, dialogs and other floating chrome use CSS `backdrop-filter` glass and
-  do not refract. Animated and scene backgrounds are 2D procedural fragment
+  pointer highlights on cards are WebGL2 fragment-shader output only while an
+  animated, scene or wallpaper environment with shader glass is active. The
+  default painted scenes are static images with CSS `backdrop-filter` glass
+  (Clear 12px / Regular 20px / Solid) and no shader refraction; menus,
+  dialogs and other floating chrome use the same CSS glass. A small SVG
+  displacement filter (`components/art/RefractionDefs.tsx`) adds edge
+  refraction to a few Clear glass controls, gated to Chromium and to
+  `backdrop-filter` support; other browsers get plain frosted glass. The
+  painted art was generated for this project (see `public/art/README.md`) and
+  ships as pre-encoded AVIF with WebP fallbacks. Animated and scene backgrounds are 2D procedural fragment
   shaders (no Three.js, WebGPU or ray tracing): the scenes use depth cues such
   as perspective rings, parallax ripples and occlusion, not geometry. Without
   WebGL2 the fallback is a static gradient (animation and scene motion are not

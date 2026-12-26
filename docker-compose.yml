@@ -26,6 +26,7 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://avel:${POSTGRES_PASSWORD:-avel}@db:5432/avel
       SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env (long random string)}
+      ACCESS_KEY: ${ACCESS_KEY:-}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
       ALLOW_DEMO_DATA: ${ALLOW_DEMO_DATA:-true}
       # Optional server-side provider keys (users can also save encrypted BYOK keys in Settings):

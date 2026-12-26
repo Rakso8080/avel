@@ -548,7 +548,7 @@ function ResearchWorkspace() {
       )}
 
       {/* Research desks: each opens a prepared brief in the AI desk below */}
-      <div className="flex flex-col gap-2 border-y border-line/70 py-3 sm:flex-row sm:items-center sm:gap-4">
+      <div className="lg-surface flex flex-col gap-2 rounded-[18px] px-4 py-3 sm:flex-row sm:items-center sm:gap-4" data-glass="regular">
         <span className="kicker shrink-0">Research desks</span>
         <div className="hide-scrollbar flex items-center gap-1 overflow-x-auto">
           {DESKS.map((d) => (

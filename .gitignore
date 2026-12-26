@@ -25,3 +25,6 @@ frontend/.env.local
 coverage/
 desktop/src-tauri/target/
 desktop/src-tauri/gen/
+
+# local QA screenshots and art masters
+qa/

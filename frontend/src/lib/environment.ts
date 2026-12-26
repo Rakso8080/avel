@@ -10,11 +10,24 @@ export const ENV_CACHE_KEY = "avel.environment.v1";
 export const ENV_VERSION = 1 as const;
 
 export type GlassMaterialId = "clear" | "frosted" | "liquid" | "dark" | "smoked" | "pearl" | "thin";
-export type BackgroundType = "solid" | "gradient" | "image" | "animated" | "scene";
+export type BackgroundType = "solid" | "gradient" | "image" | "animated" | "scene" | "art";
+export type ArtworkId = "tide_night" | "tide_light";
 export type AnimatedKind = "aurora" | "flow" | "mesh" | "tide" | "stardust";
 export type SceneKind = "obsidian_pool" | "glass_orbs" | "orbital_rings" | "strata" | "nebula";
 export type PaletteId = "arctic" | "violet" | "aurora" | "ember" | "mint" | "gold" | "mono" | "ice";
-export type EnvironmentPresetId = "obsidian" | "arctic" | "pearl" | "midnight" | "aurora" | "carbon" | "crystal" | "custom";
+export type EnvironmentPresetId = "tide_night" | "tide_light" | "obsidian" | "arctic" | "pearl" | "midnight" | "aurora" | "carbon" | "crystal" | "custom";
+
+/** Painted art scenes (The Meridian Tide). Both themes share one motif. */
+export const ARTWORKS: Array<{ id: ArtworkId; name: string; blurb: string; theme: "light" | "dark"; color: string; swatches: string[] }> = [
+  { id: "tide_night", name: "Tide Night", blurb: "Night sea and a brass armillary sphere in thick paint.", theme: "dark", color: "#050B14", swatches: ["#071322", "#1C4A63", "#D9A052"] },
+  { id: "tide_light", name: "Tide Light", blurb: "Chalk morning tide and the same brass sphere.", theme: "light", color: "#F2EDE3", swatches: ["#EFE9DC", "#6E9A9A", "#C48A35"] },
+];
+
+/** Glare-free solid fallback colours for the art scenes. */
+export const ART_FALLBACK_CSS: Record<ArtworkId, string> = {
+  tide_night: "radial-gradient(110% 85% at 76% 32%, #d9a05244, transparent 52%), linear-gradient(180deg, #061322 0%, #0b2233 55%, #1c4a63 100%)",
+  tide_light: "radial-gradient(120% 90% at 78% 30%, #c48a3555, transparent 55%), linear-gradient(180deg, #efe9dc 0%, #dfe3dc 55%, #6e9a9a 100%)",
+};
 
 export interface GlassConfig {
   material: GlassMaterialId | "custom";
@@ -50,6 +63,7 @@ export interface BackgroundConfig {
   };
   animated: { kind: AnimatedKind; palette: PaletteId; intensity: number; speed: number };
   scene: { kind: SceneKind; palette: PaletteId; intensity: number; speed: number };
+  art: { artwork: ArtworkId };
   adjust: { brightness: number; contrast: number; saturation: number; blur: number; vignette: number; grain: number };
 }
 
@@ -213,26 +227,28 @@ export const SOLID_COLORS: Array<{ name: string; color: string }> = [
 export function defaultEnvironmentConfig(): EnvironmentConfig {
   return {
     version: ENV_VERSION,
-    preset: "obsidian",
+    preset: "tide_night",
     background: {
-      type: "solid",
-      color: "#04050a",
+      type: "art",
+      color: "#050B14",
+      art: { artwork: "tide_night" },
       gradient: { kind: "linear", angle: 150, stops: [{ color: "#04050a", position: 0 }, { color: "#0d1326", position: 55 }, { color: "#1a2748", position: 100 }] },
       image: { fit: "cover", positionX: 50, positionY: 50, scale: 1, blur: 0, brightness: 1, contrast: 1, saturation: 1, opacity: 1, overlay: "#05070d", overlayOpacity: 0.25 },
       animated: { kind: "aurora", palette: "aurora", intensity: 0.62, speed: 0.32 },
       scene: { kind: "glass_orbs", palette: "arctic", intensity: 0.58, speed: 0.25 },
-      adjust: { brightness: 1, contrast: 1, saturation: 1, blur: 0, vignette: 0.42, grain: 0.05 },
+      adjust: { brightness: 1, contrast: 1, saturation: 1, blur: 0, vignette: 0.34, grain: 0.03 },
     },
     glass: materialValues("dark"),
-    appearance: { surface: 0.5, contrast: 0.5, borders: 0.45, shadows: 0.55 },
+    appearance: { surface: 0.6, contrast: 0.52, borders: 0.45, shadows: 0.55 },
   };
 }
 
-type BackgroundPatch = Partial<Omit<BackgroundConfig, "gradient" | "image" | "animated" | "scene" | "adjust">> & {
+type BackgroundPatch = Partial<Omit<BackgroundConfig, "gradient" | "image" | "animated" | "scene" | "adjust" | "art">> & {
   gradient?: Partial<BackgroundConfig["gradient"]>;
   image?: Partial<BackgroundConfig["image"]>;
   animated?: Partial<BackgroundConfig["animated"]>;
   scene?: Partial<BackgroundConfig["scene"]>;
+  art?: Partial<BackgroundConfig["art"]>;
   adjust?: Partial<BackgroundConfig["adjust"]>;
 };
 
@@ -254,6 +270,7 @@ function presetConfig(patch: {
       image: { ...base.background.image },
       animated: { ...base.background.animated, ...(bg.animated || {}) },
       scene: { ...base.background.scene, ...(bg.scene || {}) },
+      art: { ...base.background.art, ...(bg.art || {}) },
       adjust: { ...base.background.adjust, ...(bg.adjust || {}) },
     },
     glass: { ...base.glass, ...(patch.glass || {}) },
@@ -262,6 +279,34 @@ function presetConfig(patch: {
 }
 
 export const ENVIRONMENT_PRESETS: EnvironmentPreset[] = [
+  {
+    id: "tide_night",
+    name: "Tide Night",
+    blurb: "Painted night sea with a brass armillary sphere, clear floating glass and calm solid panels.",
+    mode: "trading",
+    accent: "#8C9EFF",
+    swatches: ["#050b14", "#1c4a63", "#d9a052"],
+    config: presetConfig({
+      preset: "tide_night",
+      background: { type: "art", color: "#050B14", art: { artwork: "tide_night" }, adjust: { vignette: 0.34, grain: 0.03 } },
+      glass: materialValues("dark"),
+      appearance: { surface: 0.6, contrast: 0.52, borders: 0.45, shadows: 0.55 },
+    }),
+  },
+  {
+    id: "tide_light",
+    name: "Tide Light",
+    blurb: "Painted chalk morning tide and the same brass sphere in soft daylight.",
+    mode: "research",
+    accent: "#3450D6",
+    swatches: ["#f2ede3", "#6e9a9a", "#c48a35"],
+    config: presetConfig({
+      preset: "tide_light",
+      background: { type: "art", color: "#F2EDE3", art: { artwork: "tide_light" }, adjust: { vignette: 0.12, grain: 0.02 } },
+      glass: materialValues("clear"),
+      appearance: { surface: 0.58, contrast: 0.54, borders: 0.4, shadows: 0.35 },
+    }),
+  },
   {
     id: "obsidian",
     name: "Obsidian",
@@ -401,7 +446,7 @@ export function environmentPreset(id: EnvironmentPresetId): EnvironmentPreset {
 }
 
 export function isLightPreset(id: EnvironmentPresetId): boolean {
-  return id === "arctic" || id === "pearl";
+  return id === "tide_light" || id === "arctic" || id === "pearl";
 }
 
 /* ── Colour helpers ───────────────────────────────────────────────────────── */
@@ -482,7 +527,7 @@ function normalizeStops(raw: unknown, fallback: Array<{ color: string; position:
 function normalizeBackground(raw: unknown): BackgroundConfig {
   const base = defaultEnvironmentConfig().background;
   const b = raw && typeof raw === "object" ? (raw as Record<string, any>) : {};
-  const types: BackgroundType[] = ["solid", "gradient", "image", "animated", "scene"];
+  const types: BackgroundType[] = ["solid", "gradient", "image", "animated", "scene", "art"];
   const animKinds: AnimatedKind[] = ["aurora", "flow", "mesh", "tide", "stardust"];
   const sceneKinds: SceneKind[] = ["obsidian_pool", "glass_orbs", "orbital_rings", "strata", "nebula"];
   const palettes = Object.keys(PALETTES) as PaletteId[];
@@ -490,6 +535,7 @@ function normalizeBackground(raw: unknown): BackgroundConfig {
   const im = b.image && typeof b.image === "object" ? b.image : {};
   const an = b.animated && typeof b.animated === "object" ? b.animated : {};
   const sc = b.scene && typeof b.scene === "object" ? b.scene : {};
+  const ar = b.art && typeof b.art === "object" ? b.art : {};
   const ad = b.adjust && typeof b.adjust === "object" ? b.adjust : {};
   return {
     type: typeof b.type === "string" && (types as string[]).includes(b.type) ? (b.type as BackgroundType) : base.type,
@@ -524,6 +570,9 @@ function normalizeBackground(raw: unknown): BackgroundConfig {
       intensity: num(sc.intensity, base.scene.intensity, 0, 1),
       speed: num(sc.speed, base.scene.speed, 0, 1),
     },
+    art: {
+      artwork: ARTWORK_IDS.includes(ar.artwork) ? ar.artwork : base.art.artwork,
+    },
     adjust: {
       brightness: num(ad.brightness, 1, 0.3, 1.8),
       contrast: num(ad.contrast, 1, 0.3, 1.8),
@@ -546,7 +595,8 @@ function normalizeAppearance(raw: unknown): AppearanceConfig {
   };
 }
 
-const PRESET_IDS: EnvironmentPresetId[] = ["obsidian", "arctic", "pearl", "midnight", "aurora", "carbon", "crystal", "custom"];
+const PRESET_IDS: EnvironmentPresetId[] = ["tide_night", "tide_light", "obsidian", "arctic", "pearl", "midnight", "aurora", "carbon", "crystal", "custom"];
+const ARTWORK_IDS: ArtworkId[] = ["tide_night", "tide_light"];
 
 export function normalizeConfig(raw: unknown): EnvironmentConfig {
   const r = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
@@ -638,8 +688,8 @@ export function glassCssVars(config: EnvironmentConfig): GlassCssVars {
 }
 
 const BASE_TOKENS: Record<"light" | "dark", { ink: [number, number, number]; muted: [number, number, number]; line: [number, number, number]; canvas: [number, number, number] }> = {
-  light: { ink: [18, 22, 36], muted: [93, 100, 118], line: [214, 220, 232], canvas: [238, 241, 246] },
-  dark: { ink: [238, 241, 248], muted: [148, 156, 176], line: [29, 35, 54], canvas: [4, 5, 11] },
+  light: { ink: [22, 35, 45], muted: [81, 96, 107], line: [211, 201, 184], canvas: [242, 237, 227] },
+  dark: { ink: [236, 243, 246], muted: [159, 180, 194], line: [36, 61, 82], canvas: [5, 11, 20] },
 };
 
 /** Apply glass, surface and contrast variables on <html>. */
@@ -690,6 +740,7 @@ export function cssGradient(bg: BackgroundConfig): string {
 /** Static CSS background used before WebGL starts and when WebGL is unavailable. */
 export function fallbackBackgroundCss(config: EnvironmentConfig): string {
   const bg = config.background;
+  if (bg.type === "art") return ART_FALLBACK_CSS[bg.art.artwork] || ART_FALLBACK_CSS.tide_night;
   if (bg.type === "solid") return bg.color;
   if (bg.type === "gradient") return cssGradient(bg);
   if (bg.type === "animated") {
@@ -704,7 +755,7 @@ export function fallbackBackgroundCss(config: EnvironmentConfig): string {
 }
 
 export function presetAccentForTheme(theme: "light" | "dark"): string | null {
-  return theme === "light" ? "#2F6BFF" : "#8EA9FF";
+  return theme === "light" ? "#3450D6" : "#8C9EFF";
 }
 
 export { rgbToHex };
